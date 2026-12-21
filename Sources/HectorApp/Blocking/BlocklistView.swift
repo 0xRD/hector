@@ -56,6 +56,7 @@ struct BlocklistView: View {
             .id(state.blocklistTab)
             ScreenFooter(command: "hector helper status", facts: facts)
         }
+        .fillsSplitPane()
         .canvasBackground()
         .searchable(text: $state.search, placement: .toolbar, prompt: "Name, address or country")
         .toolbar {
