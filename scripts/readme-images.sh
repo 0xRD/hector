@@ -28,7 +28,7 @@ for appearance in light dark; do
     for screen in connections blocklists persistence processes checkup; do
         file="$OUT/$screen-$appearance.png"
         if [ "$screen" = connections ]; then
-            # Safari's first line to Europe, selected so the details panel shows.
+            # One of Safari's lines, selected so the details panel shows.
             run HECTOR_DEMO=1 HECTOR_APPEARANCE="$appearance" HECTOR_DEBUG_SELECT=12 HECTOR_SNAPSHOT="$file"
         else
             run HECTOR_DEMO=1 HECTOR_APPEARANCE="$appearance" HECTOR_DEBUG_SCREEN="$screen" HECTOR_SNAPSHOT="$file" \

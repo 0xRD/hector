@@ -109,7 +109,7 @@ struct HelperNeededBanner: View {
         case .notInstalled:
             return ("Blocking needs the Hector helper", "A small service that runs as root. macOS asks for an administrator password once.", .info)
         case .unreachable:
-            return ("The Hector helper does not answer", "What it already blocks may still be active, but nothing can be changed until it answers.", .danger)
+            return ("The Hector helper does not answer", "What it already blocks may still be active. Changes you make here are kept, and can be applied once it answers.", .danger)
         case .ready(let status):
             if blocking.helperMismatch != nil {
                 return ("The helper and the app are different versions", "Some of what is on this screen may not work until they match.", .warning)

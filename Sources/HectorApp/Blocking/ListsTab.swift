@@ -57,7 +57,7 @@ struct ListRow: View {
                     Text(source.summary).fixedSize(horizontal: false, vertical: true)
                 }
                 HStack(spacing: Spacing.xs) {
-                    Text(Self.detail(state))
+                    Text(blocking.isHelperReady || state != nil || !applied ? Self.detail(state) : "Unknown until the helper answers")
                     if showsAbout, let source {
                         Text("·")
                         Link("\(source.license), about this list", destination: source.homepage)
