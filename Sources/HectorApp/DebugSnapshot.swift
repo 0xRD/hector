@@ -140,14 +140,23 @@ enum DebugSnapshot {
         let location = CGPoint(x: point.x, y: frameView.bounds.height - point.y)
         let hit = frameView.hitTest(location)
         FileHandle.standardError.write(Data("hector: clicking \(point), hit \(hit.map { String(describing: type(of: $0)) } ?? "nothing")\n".utf8))
-        for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
-            guard let event = NSEvent.mouseEvent(with: type, location: location, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
-                                                 windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1,
-                                                 pressure: type == .leftMouseDown ? 1 : 0) else { continue }
-            NSApp.sendEvent(event)
-            // A person holds the button for a moment, and the view can update in between.
-            try? await Task.sleep(for: .milliseconds(150))
+        let windowNumber = window.windowNumber
+        @Sendable func mouseEvent(_ type: NSEvent.EventType) -> NSEvent? {
+            NSEvent.mouseEvent(with: type, location: location, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                               windowNumber: windowNumber, context: nil, eventNumber: 0, clickCount: 1,
+                               pressure: type == .leftMouseDown ? 1 : 0)
         }
+        // AppKit controls (segmented pickers, switches) run their own event loop inside the mouse
+        // down until a mouse up reaches the queue, so a timer posts it: a person holds the button
+        // for a moment, and the view can update in between.
+        let release = Timer(timeInterval: 0.15, repeats: false) { _ in
+            MainActor.assumeIsolated {
+                if let up = mouseEvent(.leftMouseUp) { NSApp.postEvent(up, atStart: false) }
+            }
+        }
+        RunLoop.main.add(release, forMode: .common)
+        if let down = mouseEvent(.leftMouseDown) { NSApp.sendEvent(down) }
+        try? await Task.sleep(for: .milliseconds(300))
     }
 
     /// Through the event queue, not `sendEvent`: local event monitors only see queued events.
