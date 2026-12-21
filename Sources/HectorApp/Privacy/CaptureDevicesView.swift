@@ -51,6 +51,7 @@ struct CaptureDevicesView: View {
             ScreenFooter(command: "hector devices --watch",
                          facts: privacy.monitoringSince.map { [FooterFact("watching since \(Display.time($0))")] } ?? [])
         }
+        .fillsSplitPane()
         .canvasBackground()
         .toolbar {
             ToolbarItemGroup(placement: .primaryAction) {

@@ -339,6 +339,7 @@ VStack(spacing: 0) {
     }
     ScreenFooter(command: "hector checkup", facts: […])
 }
+.fillsSplitPane()                         // or a tall ScrollView pushes the footer out of the window
 .canvasBackground()
 .toolbar { … Refresh (⌘R), then one menu for the rest … }
 ```

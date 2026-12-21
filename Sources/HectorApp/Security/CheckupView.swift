@@ -69,6 +69,7 @@ struct CheckupView: View {
             ScreenFooter(command: "hector checkup",
                          facts: checkup.report.map { [FooterFact("checked at \(Display.time($0.checkedAt))")] } ?? [])
         }
+        .fillsSplitPane()
         .canvasBackground()
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
