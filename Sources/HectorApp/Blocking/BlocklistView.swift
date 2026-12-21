@@ -130,36 +130,6 @@ private struct BlocklistHeadline: View {
 
 // MARK: - Pending changes
 
-/// Shown while the draft differs from what pf enforces.
-struct PendingBar: View {
-    @Environment(BlockingController.self) private var blocking
-    /// Actions under the text, for the narrow details panel.
-    var compact = false
-
-    var body: some View {
-        Banner(
-            blocking.pendingChanges == 1 ? "1 pending change" : "\(blocking.pendingChanges) pending changes",
-            message: "Nothing changes until you apply: pf reloads its tables and /etc/hosts is rewritten.",
-            kind: .warning,
-            systemImage: "clock.badge.exclamationmark",
-            actionsBelow: compact
-        ) {
-            Button("Discard") { blocking.discard() }
-                .disabled(blocking.isWorking)
-            if blocking.isHelperReady {
-                Button("Apply to pf") { Task { await blocking.apply() } }
-                    .buttonStyle(.borderedProminent)
-                    .disabled(blocking.isWorking)
-                    .help("Send the blocklist to the helper, which enforces it with pf")
-            } else {
-                Button("Install Helper…") { Task { await blocking.installHelper() } }
-                    .buttonStyle(.borderedProminent)
-                    .disabled(blocking.isWorking)
-            }
-        }
-    }
-}
-
 extension BlockingController {
     /// The first two pending changes in words, and how many more: "Block Russia and allow example.com".
     var changesSummary: String {

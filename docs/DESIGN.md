@@ -300,7 +300,6 @@ In `Sources/HectorApp/Design/Components.swift` and `ScreenChrome.swift`, documen
 | `ScreenHeadline(title, subtitle:) { trailing }` | The top of every screen: the verdict in one `displayTitle` sentence ("2 items are worth a look"), then a quiet line of context. Never repeats the screen's name, which the sidebar and toolbar already show. `trailing` is only for filters of what is right below; actions go in the toolbar. |
 | `ScreenFooter(command:, facts:)` | The bottom of every screen: `PendingChangesBar` when changes wait, then a 28 pt strip with the equivalent `hector` command (one click copies it) and a few `FooterFact`s in gray mono ("scanned at 6:10 AM"). A fact takes a `kind` only when it needs a look. |
 | `PendingChangesBar` | The one place that says changes wait to be applied, with Discard and Apply. Part of `ScreenFooter`; do not add another. |
-| `ScreenHeader(title, subtitle:, systemImage:, tint:, pinned:) { trailing }` | Older screen header, replaced by `ScreenHeadline`; do not use it in new screens. 44 pt hexagon tile, `displayTitle`, secondary subtitle, trailing actions. `pinned: true` makes a compact bar (34 pt tile, `sectionTitle`, canvas background, bottom hairline) to sit above a `List`/`Table`. |
 | `SectionHeader(title, subtitle:, systemImage:, style:) { trailing }` | `.title`: serif Title 3 with optional symbol and subtitle. `.eyebrow`: uppercase caption for groups in cards and inspectors. Marked as a header for VoiceOver. |
 | `Card(padding:, spacing:, tint:) { … }` | Full-width VStack on `cardSurface`: radius 14, padding 16. `tint` for a selected / blocked state. |
 | `.cardSurface(cornerRadius:, tint:)`, `.insetSurface(cornerRadius:)`, `.canvasBackground()` | The three surfaces as modifiers. |
@@ -319,7 +318,7 @@ In `Sources/HectorApp/Design/Components.swift` and `ScreenChrome.swift`, documen
 | `.motion(animation, value:)` | Animation that respects Reduce Motion. |
 
 Network-specific: `StatusBadge` (destination verdict), `CountryBadge`, `Sparkline`, `AppIcon`,
-`BlockRow` (one line of a Blocklists table), `PendingBar`, `ProtectionStatusFooter` (the sidebar verdict: "Blocking on" / "Observe only").
+`BlockRow` (one line of a Blocklists table), `ProtectionStatusFooter` (the sidebar verdict: "Blocking on" / "Observe only").
 `BadgeLabelStyle` and `SectionTitle` remain as legacy wrappers.
 
 ### Screen recipe
