@@ -50,8 +50,7 @@ struct HelperSettings: View {
             Text("Status")
         } footer: {
             Text("Updating Hector does not replace the helper: Hector says so here and in the sidebar when it is time to.")
-                .font(.caption)
-                .foregroundStyle(.secondary)
+                .settingsNote()
         }
     }
 
@@ -84,8 +83,7 @@ struct HelperSettings: View {
             Text("Remove")
         } footer: {
             Text("macOS asks for an administrator password. To remove Hector as a whole, see General.")
-                .font(.caption)
-                .foregroundStyle(.secondary)
+                .settingsNote()
         }
     }
 }

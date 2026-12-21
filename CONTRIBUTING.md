@@ -37,6 +37,7 @@ Debug builds of the app read these environment variables, so UI changes can be c
 - `HECTOR_DEBUG_SCROLL=X,Y,LINES` scrolls the wheel that many lines with ⌘ held at that point, through the event queue like a real scroll (positive zooms the map in); it skips the check that no other app's window covers the point;
 - `HECTOR_DEBUG_COUNTRY=US` filters Connections to one country; `HECTOR_DEBUG_HOVER_COUNTRY=US` hovers its bubble on the world map;
 - `HECTOR_DEBUG_SETTINGS=NAME` opens a section of Settings: `general`, `helper`, `notifications` or `apiKeys`;
+- `HECTOR_DEBUG_HELPER=STATE`, with `HECTOR_DEMO=1`, shows the helper as `missing`, `silent` or `old`;
 - `HECTOR_APPEARANCE=light` or `dark` forces the appearance;
 - `HECTOR_DEBUG_CLOSE_WINDOW=1` closes the window 3 s after launch (Hector should stay in the menu bar); `HECTOR_DEBUG_PANEL=/path/panel.png` writes the menu bar panel to a PNG;
 - `HECTOR_DEMO=1` shows fixed sample data (documentation IP ranges, `example.com` hosts, made-up apps) instead of this Mac's, and never contacts the helper or saves anything; the README screenshots use it;

@@ -36,7 +36,7 @@ final class BlockingController {
         #if DEBUG
         if DemoData.isEnabled {
             draft = DemoData.draftBlocklist
-            helper = .ready(DemoData.helperStatus)
+            helper = DebugSnapshot.helperState ?? .ready(DemoData.helperStatus)
             return
         }
         #endif

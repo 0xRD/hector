@@ -23,6 +23,7 @@ import SwiftUI
 /// - `HECTOR_DEBUG_SCROLL=X,Y,LINES` scrolls the wheel that many lines with ⌘ held, at that
 ///   point of the window, just before the snapshot (positive scrolls up: zooms the map in).
 /// - `HECTOR_APPEARANCE=light` or `dark` forces the appearance, whatever the system uses.
+/// - `HECTOR_DEBUG_HELPER=STATE`, with `HECTOR_DEMO=1`, shows the helper as missing, silent or old.
 /// - `HECTOR_DEMO=1` shows fixed sample data instead of this Mac's (see `DemoData`).
 @MainActor
 enum DebugSnapshot {
@@ -52,6 +53,18 @@ enum DebugSnapshot {
     static var appName: String? { environment["HECTOR_DEBUG_APP"] }
     static var processID: Int32? { environment["HECTOR_DEBUG_PROCESS"].flatMap(Int32.init) }
     static var settingsTab: SettingsTab? { environment["HECTOR_DEBUG_SETTINGS"].map { SettingsTab(rawValue: $0) ?? .general } }
+
+    static var helperState: BlockingController.HelperState? {
+        switch environment["HECTOR_DEBUG_HELPER"] {
+        case "missing": return .notInstalled
+        case "silent": return .unreachable("The helper did not answer within 10 seconds.")
+        case "old":
+            var status = DemoData.helperStatus
+            status.version = "0.5.0"
+            return .ready(status)
+        default: return nil
+        }
+    }
 
     static func scheduleIfRequested() {
         switch environment["HECTOR_APPEARANCE"] {

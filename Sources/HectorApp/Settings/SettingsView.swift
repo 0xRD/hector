@@ -103,6 +103,17 @@ struct SettingsView: View {
     }
 }
 
+extension View {
+    /// The note under a group of settings. A grouped form aligns it to the right on its own.
+    func settingsNote() -> some View {
+        font(.caption)
+            .foregroundStyle(.secondary)
+            .multilineTextAlignment(.leading)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
 /// Which events Hector notifies about. All off until turned on.
 private struct NotificationSettings: View {
     @Environment(Notifier.self) private var notifier
@@ -122,9 +133,7 @@ private struct NotificationSettings: View {
                 Text("""
                 Notifications are made on this Mac and go nowhere else. They need Hector running, in the window or the menu bar (see General). Clicking one opens the screen it is about.
                 """)
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
+                .settingsNote()
             }
             switch notifier.permission {
             case .denied:
@@ -162,8 +171,13 @@ private struct VirusTotalSettings: View {
                         Text("None").foregroundStyle(.secondary)
                     }
                 }
-                SecureField(security.hasAPIKey ? "Replace with a new key" : "Paste your key", text: $state.apiKeyDraft)
-                    .onSubmit(save)
+                LabeledContent(security.hasAPIKey ? "Replace it" : "Add yours") {
+                    SecureField("New API key", text: $state.apiKeyDraft, prompt: Text("Paste the key here"))
+                        .labelsHidden()
+                        .textFieldStyle(.roundedBorder)
+                        .frame(maxWidth: 360)
+                        .onSubmit(save)
+                }
                 HStack {
                     Button("Save", action: save)
                         .keyboardShortcut(.defaultAction)
@@ -190,9 +204,7 @@ private struct VirusTotalSettings: View {
                 The free tier allows 4 lookups per minute and 500 per day; results are cached for 7 days. \
                 The key stays in your login Keychain.
                 """)
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
+                .settingsNote()
             }
         }
         .formStyle(.grouped)
@@ -238,8 +250,7 @@ private struct GeneralSettings: View {
                 Text("Startup")
             } footer: {
                 Text("Blocking does not depend on this: the helper enforces your rules from boot, even when Hector is closed.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .settingsNote()
             }
             Section {
                 Toggle(isOn: Binding(get: { updates.isEnabled }, set: { updates.isEnabled = $0 })) {
@@ -270,8 +281,7 @@ private struct GeneralSettings: View {
                 Text(UpdateChecker.installedWithHomebrew
                      ? "Installed with Homebrew: \u{201C}brew upgrade hector\u{201D} updates Hector. The helper and your rules stay in place."
                      : "Installed from a zip: download the new one from its release page. The helper and your rules stay in place.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .settingsNote()
             }
             Section {
                 ForEach(Self.dataFiles, id: \.name) { file in
@@ -290,8 +300,7 @@ private struct GeneralSettings: View {
                 Text("Data on this Mac")
             } footer: {
                 Text("DB-IP Lite databases (CC BY 4.0), downloaded when you ask and updated monthly. Every lookup stays on this Mac.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .settingsNote()
             }
             Section {
                 LabeledContent {

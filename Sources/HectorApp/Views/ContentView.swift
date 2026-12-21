@@ -267,6 +267,7 @@ struct ContentView: View {
         case .checkup: return "Checkup"
         case .keyboardTaps: return "Keyboard taps"
         case .captureDevices: return "Camera & mic"
+        case .settings: return "Settings"
         default: break
         }
         guard let id = selectedAppID else { return "Connections" }

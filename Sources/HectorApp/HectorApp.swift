@@ -106,7 +106,10 @@ private struct SettingsCommand: View {
     var body: some View {
         Button("Settings…") {
             state.openSettings()
+            // From the menu bar only, with the window closed: back in the Dock with the window.
+            NSApp.setActivationPolicy(.regular)
             openWindow(id: "main")
+            NSApp.activate()
         }
         .keyboardShortcut(",", modifiers: .command)
     }
