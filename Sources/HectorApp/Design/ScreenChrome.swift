@@ -1,0 +1,187 @@
+import SwiftUI
+
+// The frame every screen shares: a headline that states the verdict at the top, and one footer
+// with the changes waiting to be applied and the equivalent `hector` command. See docs/DESIGN.md,
+// "Screen recipe".
+
+/// The top of a screen: what Hector found, in one sentence, then a quiet line of context.
+///
+/// The screen's name is already in the sidebar and the toolbar, so the headline never repeats it.
+/// Actions go in the toolbar; `trailing` is for filters of what is right below.
+///
+///     ScreenHeadline("2 items are worth a look", subtitle: "9 items start by themselves")
+struct ScreenHeadline<Trailing: View>: View {
+    let title: String
+    let subtitle: String?
+    let trailing: Trailing
+
+    init(_ title: String, subtitle: String? = nil, @ViewBuilder trailing: () -> Trailing) {
+        self.title = title
+        self.subtitle = subtitle
+        self.trailing = trailing()
+    }
+
+    var body: some View {
+        HStack(alignment: .bottom, spacing: Spacing.lg) {
+            VStack(alignment: .leading, spacing: Spacing.xs) {
+                Text(title)
+                    .font(.displayTitle)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityAddTraits(.isHeader)
+                if let subtitle {
+                    Text(subtitle)
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            Spacer(minLength: 0)
+            trailing
+        }
+        .padding(.horizontal, Spacing.xl)
+        .padding(.top, Spacing.lg)
+        .padding(.bottom, Spacing.md)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+extension ScreenHeadline where Trailing == EmptyView {
+    init(_ title: String, subtitle: String? = nil) {
+        self.init(title, subtitle: subtitle) { EmptyView() }
+    }
+}
+
+/// A short technical fact at the end of the footer: "scanned at 6:10 AM", "GeoIP 618,402 ranges".
+struct FooterFact: Identifiable {
+    let text: String
+    var systemImage: String?
+    /// Only for a fact that needs a look; the others stay gray.
+    var kind: StatusKind?
+    var help: String?
+
+    var id: String { text }
+
+    init(_ text: String, systemImage: String? = nil, kind: StatusKind? = nil, help: String? = nil) {
+        self.text = text
+        self.systemImage = systemImage
+        self.kind = kind
+        self.help = help
+    }
+}
+
+/// The bottom of every screen: the changes waiting to be applied, if any, then the `hector`
+/// command that shows the same thing in a terminal, and a few technical facts.
+///
+/// Put it last in the `VStack` of the screen, inside its `.inspector`:
+///
+///     VStack(spacing: 0) { content; ScreenFooter(command: "hector persistence", facts: […]) }
+struct ScreenFooter: View {
+    let command: String
+    var facts: [FooterFact] = []
+
+    var body: some View {
+        VStack(spacing: 0) {
+            PendingChangesBar()
+            Divider()
+            HStack(spacing: Spacing.lg) {
+                FooterCommand(command: command)
+                Spacer(minLength: Spacing.sm)
+                ForEach(facts) { fact in
+                    FooterFactLabel(fact: fact)
+                }
+            }
+            .font(.dataMonoCaption)
+            .foregroundStyle(.secondary)
+            .lineLimit(1)
+            .padding(.horizontal, Spacing.xl)
+            .frame(height: 28)
+        }
+        .background(Color.surfaceInset)
+    }
+}
+
+/// "$ hector processes": copied with one click.
+private struct FooterCommand: View {
+    let command: String
+
+    var body: some View {
+        let id = AnyHashable("command:" + command)
+        let copied = CopyFeedback.shared.copiedID == id
+        Button {
+            CopyFeedback.shared.copy(command, id: id)
+        } label: {
+            HStack(spacing: 6) {
+                Text("$").foregroundStyle(Color.hectorOK)
+                Text(command).foregroundStyle(Color.primary)
+                Image(systemName: copied ? "checkmark" : "doc.on.doc")
+                    .foregroundStyle(copied ? Color.hectorOK : Color.secondary)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .fixedSize()
+        .help(copied ? "Copied" : "Copy this command: it shows the same thing in a terminal")
+        .accessibilityLabel("Copy the command \(command)")
+    }
+}
+
+private struct FooterFactLabel: View {
+    let fact: FooterFact
+
+    var body: some View {
+        HStack(spacing: 4) {
+            if let symbol = fact.systemImage ?? fact.kind?.symbol {
+                Image(systemName: symbol).imageScale(.small)
+            }
+            Text(fact.text).truncationMode(.tail)
+        }
+        .foregroundStyle(fact.kind?.color ?? Color.secondary)
+        .help(fact.help ?? fact.text)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// The one place that says changes wait to be applied, whatever screen they were made on.
+/// Takes no room when there are none.
+struct PendingChangesBar: View {
+    @Environment(BlockingController.self) private var blocking
+
+    var body: some View {
+        let count = blocking.pendingChanges
+        if count > 0 {
+            VStack(spacing: 0) {
+                Divider()
+                HStack(spacing: Spacing.md) {
+                    Image(systemName: "clock.badge.exclamationmark")
+                        .font(.title3)
+                        .foregroundStyle(Color.hectorWarning)
+                        .accessibilityHidden(true)
+                    Text(count == 1 ? "1 change waiting" : "\(count) changes waiting")
+                        .fontWeight(.semibold)
+                        .fixedSize()
+                    Text(blocking.lastError ?? "Nothing changes until you apply.")
+                        .foregroundStyle(blocking.lastError == nil ? Color.secondary : Color.hectorDanger)
+                        .lineLimit(1)
+                        .help(blocking.lastError ?? "Applying reloads pf (the macOS firewall) and rewrites Hector's part of /etc/hosts.")
+                    Spacer(minLength: Spacing.sm)
+                    if blocking.isWorking { ProgressView().controlSize(.small) }
+                    Button("Discard") { blocking.discard() }
+                        .disabled(blocking.isWorking)
+                    if blocking.isHelperReady {
+                        Button("Apply…") { Task { await blocking.apply() } }
+                            .buttonStyle(.borderedProminent)
+                            .disabled(blocking.isWorking)
+                    } else {
+                        Button("Install Helper…") { Task { await blocking.installHelper() } }
+                            .buttonStyle(.borderedProminent)
+                            .disabled(blocking.isWorking)
+                    }
+                }
+                .padding(.horizontal, Spacing.xl)
+                .padding(.vertical, Spacing.sm)
+            }
+            .background(Color.hectorWarningWash)
+            .accessibilityElement(children: .contain)
+        }
+    }
+}
