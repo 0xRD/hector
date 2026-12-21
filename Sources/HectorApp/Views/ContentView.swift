@@ -76,7 +76,7 @@ struct ContentView: View {
                     VSplitView {
                         // The map is width-bound (2.5:1); taller would only add empty bands.
                         mapCard(rows: rows, allCountryRows: allCountryRows)
-                            .frame(minHeight: 160, idealHeight: 400, maxHeight: 510)
+                            .frame(minHeight: 240, idealHeight: 400, maxHeight: 510)
                         DestinationListView(groups: groups, selection: $state.selectedDestination, hovered: $state.hovered)
                             .frame(minHeight: 160)
                     }

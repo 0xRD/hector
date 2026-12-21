@@ -22,26 +22,37 @@ struct ScreenHeadline<Trailing: View>: View {
     }
 
     var body: some View {
-        HStack(alignment: .bottom, spacing: Spacing.lg) {
-            VStack(alignment: .leading, spacing: Spacing.xs) {
-                Text(title)
-                    .font(.displayTitle)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .accessibilityAddTraits(.isHeader)
-                if let subtitle {
-                    Text(subtitle)
-                        .font(.callout)
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
+        // Side by side while the sentence keeps to one line; otherwise the filters go under it.
+        ViewThatFits(in: .horizontal) {
+            HStack(alignment: .bottom, spacing: Spacing.lg) {
+                sentence
+                Spacer(minLength: 0)
+                trailing
             }
-            Spacer(minLength: 0)
-            trailing
+            VStack(alignment: .leading, spacing: Spacing.sm) {
+                sentence
+                trailing
+            }
         }
         .padding(.horizontal, Spacing.xl)
         .padding(.top, Spacing.lg)
         .padding(.bottom, Spacing.md)
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var sentence: some View {
+        VStack(alignment: .leading, spacing: Spacing.xs) {
+            Text(title)
+                .font(.displayTitle)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityAddTraits(.isHeader)
+            if let subtitle {
+                Text(subtitle)
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
     }
 }
 
