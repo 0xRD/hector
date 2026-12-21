@@ -196,7 +196,7 @@ struct PendingChangesBar: View {
                     Text(count == 1 ? "1 change waiting" : "\(count) changes waiting")
                         .fontWeight(.semibold)
                         .fixedSize()
-                    Text(blocking.lastError ?? "Nothing changes until you apply.")
+                    Text(blocking.lastError ?? "\(blocking.changesSummary). Nothing changes until you apply.")
                         .foregroundStyle(blocking.lastError == nil ? Color.secondary : Color.hectorDanger)
                         .lineLimit(1)
                         .help(blocking.lastError ?? "Applying reloads pf (the macOS firewall) and rewrites Hector's part of /etc/hosts.")

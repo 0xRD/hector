@@ -39,7 +39,7 @@ final class WindowState {
     var showProcessDetails = false
     var showTapDetails = false
     // Blocklists screen
-    var countrySearch = ""
+    var blocklistTab = BlocklistTab.active
     var showAllCountries = false
     var newRule = ""
     var newRuleNote = ""

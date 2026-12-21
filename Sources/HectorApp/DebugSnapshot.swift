@@ -14,6 +14,7 @@ import SwiftUI
 /// - `HECTOR_DEBUG_SETTINGS=1` opens the Settings window.
 /// - `HECTOR_DEBUG_SCREEN=NAME` opens a screen: blocklists, persistence, processes, checkup,
 ///   taps or devices.
+/// - `HECTOR_DEBUG_BLOCKLIST_TAB=NAME` opens a tab of Blocklists: active, lists, countries or rules.
 /// - `HECTOR_DEBUG_APP=NAME` narrows Connections, map and list, to the app with that name.
 /// - `HECTOR_DEBUG_PROCESS=PID` selects that process on the Processes screen and shows its details.
 /// - `HECTOR_DEBUG_CLICK=X,Y` clicks the window at that point, in points from its top-left corner,
@@ -42,6 +43,8 @@ enum DebugSnapshot {
         default: return nil
         }
     }
+
+    static var blocklistTab: BlocklistTab? { environment["HECTOR_DEBUG_BLOCKLIST_TAB"].flatMap(BlocklistTab.init) }
 
     static var country: String? { environment["HECTOR_DEBUG_COUNTRY"] }
     static var hoverCountry: String? { environment["HECTOR_DEBUG_HOVER_COUNTRY"] }
@@ -137,14 +140,23 @@ enum DebugSnapshot {
         let location = CGPoint(x: point.x, y: frameView.bounds.height - point.y)
         let hit = frameView.hitTest(location)
         FileHandle.standardError.write(Data("hector: clicking \(point), hit \(hit.map { String(describing: type(of: $0)) } ?? "nothing")\n".utf8))
-        for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
-            guard let event = NSEvent.mouseEvent(with: type, location: location, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
-                                                 windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1,
-                                                 pressure: type == .leftMouseDown ? 1 : 0) else { continue }
-            NSApp.sendEvent(event)
-            // A person holds the button for a moment, and the view can update in between.
-            try? await Task.sleep(for: .milliseconds(150))
+        let windowNumber = window.windowNumber
+        @Sendable func mouseEvent(_ type: NSEvent.EventType) -> NSEvent? {
+            NSEvent.mouseEvent(with: type, location: location, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                               windowNumber: windowNumber, context: nil, eventNumber: 0, clickCount: 1,
+                               pressure: type == .leftMouseDown ? 1 : 0)
         }
+        // AppKit controls (segmented pickers, switches) run their own event loop inside the mouse
+        // down until a mouse up reaches the queue, so a timer posts it: a person holds the button
+        // for a moment, and the view can update in between.
+        let release = Timer(timeInterval: 0.15, repeats: false) { _ in
+            MainActor.assumeIsolated {
+                if let up = mouseEvent(.leftMouseUp) { NSApp.postEvent(up, atStart: false) }
+            }
+        }
+        RunLoop.main.add(release, forMode: .common)
+        if let down = mouseEvent(.leftMouseDown) { NSApp.sendEvent(down) }
+        try? await Task.sleep(for: .milliseconds(300))
     }
 
     /// Through the event queue, not `sendEvent`: local event monitors only see queued events.

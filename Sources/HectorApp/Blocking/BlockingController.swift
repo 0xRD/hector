@@ -99,16 +99,18 @@ final class BlockingController {
         return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
 
-    /// Rules added, removed or toggled, plus countries and hosts lists switched, compared with what
-    /// is applied.
-    var pendingChanges: Int {
-        let before = Dictionary(uniqueKeysWithValues: applied.rules.map { ($0.id, $0) })
-        let after = Dictionary(uniqueKeysWithValues: draft.rules.map { ($0.id, $0) })
-        let ruleChanges = Set(before.keys).union(after.keys).filter { before[$0]?.isEnabled != after[$0]?.isEnabled }.count
-        let countryChanges = applied.blockedCountries.symmetricDifference(draft.blockedCountries).count
-        let listChanges = applied.hostsLists.symmetricDifference(draft.hostsLists).count
-        let allowChanges = applied.allowedDomains.symmetricDifference(draft.allowedDomains).count
-        return ruleChanges + countryChanges + listChanges + allowChanges
+    /// What Apply would change, compared with what is applied.
+    var changes: [BlocklistChange] { draft.changes(from: applied) }
+
+    var pendingChanges: Int { changes.count }
+
+    /// What is blocked now or will be once the draft is applied.
+    var blockedEntries: [BlockedEntry] { draft.blockedEntries(applied: applied) }
+
+    /// pf is on, Hector's rules are loaded, and there is something in them.
+    var isEnforcing: Bool {
+        guard let status = helperStatus else { return false }
+        return status.pfEnabled && status.anchorLoaded && enforcedSummary != nil
     }
 
     func isPending(_ rule: Rule) -> Bool {
@@ -342,6 +344,12 @@ final class BlockingController {
     func setRule(_ id: Rule.ID, enabled: Bool) {
         guard let index = draft.rules.firstIndex(where: { $0.id == id }) else { return }
         draft.rules[index].isEnabled = enabled
+    }
+
+    /// Puts back a rule deleted from the draft but still in force.
+    func restoreRule(_ rule: Rule) {
+        guard !draft.rules.contains(where: { $0.id == rule.id }) else { return }
+        draft.rules.append(rule)
     }
 
     func removeRule(_ id: Rule.ID) {

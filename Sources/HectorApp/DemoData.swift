@@ -217,7 +217,8 @@ enum DemoData {
                                checkedAt: ago(1_800), attemptedAt: ago(1_800)),
                 HostsListState(id: "easyprivacy", domainCount: 28_538, updatedAt: ago(86_400 * 2),
                                checkedAt: ago(1_800), attemptedAt: ago(1_800)),
-            ]
+            ],
+            allowlistRemovedCount: 0, allowlistEffects: []
         )
     }
 
