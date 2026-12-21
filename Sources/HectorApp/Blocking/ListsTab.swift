@@ -28,7 +28,7 @@ struct ListsTab: View {
     }
 }
 
-/// One hosts list, on this tab and in the table of what is in force.
+/// One hosts list, on this tab and on Active.
 struct ListRow: View {
     @Environment(BlockingController.self) private var blocking
     let id: String

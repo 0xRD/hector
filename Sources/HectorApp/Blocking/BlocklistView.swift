@@ -3,13 +3,13 @@ import SwiftUI
 
 /// The tabs of the Blocklists screen.
 enum BlocklistTab: String, CaseIterable, Identifiable {
-    case inForce, lists, countries, rules
+    case active, lists, countries, rules
 
     var id: Self { self }
 
     var title: String {
         switch self {
-        case .inForce: "In force"
+        case .active: "Active"
         case .lists: "Lists"
         case .countries: "Countries"
         case .rules: "My rules"
@@ -85,7 +85,7 @@ struct BlocklistView: View {
     @ViewBuilder
     private var tab: some View {
         switch state.blocklistTab {
-        case .inForce: InForceTab()
+        case .active: ActiveTab()
         case .lists: ListsTab()
         case .countries: CountriesTab()
         case .rules: RulesTab()

@@ -3,7 +3,7 @@ import SwiftUI
 
 /// Everything that is blocked, whatever the way: hosts lists, countries and personal rules in one
 /// table. What is not applied yet is there too, and says so.
-struct InForceTab: View {
+struct ActiveTab: View {
     @Environment(BlockingController.self) private var blocking
     @Environment(ConnectionMonitor.self) private var monitor
     @Environment(WindowState.self) private var state
