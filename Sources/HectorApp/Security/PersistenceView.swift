@@ -282,13 +282,14 @@ private struct PersistenceRow: View {
                     .lineLimit(1)
                     .truncationMode(.middle)
             }
-            Spacer(minLength: 8)
+            // Never wider than its share, so the columns stay aligned whatever the badges.
+            .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
             Text(item.scope.label)
                 .font(.callout)
                 .foregroundStyle(.secondary)
-                .frame(width: 64, alignment: .leading)
-            SignatureBadge(security: security, path: path).frame(width: 120, alignment: .leading)
-            VirusTotalBadge(security: security, path: path).frame(width: 80, alignment: .leading)
+                .frame(width: 56, alignment: .leading)
+            SignatureBadge(security: security, path: path).frame(width: 104, alignment: .leading)
+            VirusTotalBadge(security: security, path: path).frame(width: 64, alignment: .leading)
         }
         .padding(.vertical, 2)
         // Present, but launchd ignores it: keep it visible without drawing the eye.
