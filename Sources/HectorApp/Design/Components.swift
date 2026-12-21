@@ -839,27 +839,31 @@ extension EmptyStateView where Actions == EmptyView {
 
 // MARK: - Navigation
 
-/// A sidebar entry for a screen: hexagon tile, title, one-line subtitle, optional trailing
-/// accessory (a count, a sparkline). Tag it as usual.
+/// A sidebar entry on one line: a small hexagon tile, the name, then a quiet figure or, when
+/// something needs a look, a pill. The longer summary is in the tooltip and for VoiceOver.
 ///
-///     SidebarLabel("Persistence", subtitle: "124 items · 3 to review",
-///                  systemImage: "arrow.triangle.2.circlepath").tag(SidebarItem.persistence)
+///     SidebarLabel("Processes", figure: "312", summary: "312 running", systemImage: "cpu") { countPill }
 struct SidebarLabel<Accessory: View>: View {
     let title: String
-    let subtitle: String?
+    let figure: String?
+    let summary: String
     let systemImage: String
     let tint: Color
     let accessory: Accessory
 
+    /// - Parameter figure: shown in gray at the end of the line; pass `nil` when `accessory`
+    ///   says it instead.
     init(
         _ title: String,
-        subtitle: String? = nil,
+        figure: String? = nil,
+        summary: String,
         systemImage: String,
         tint: Color = .hectorInfo,
         @ViewBuilder accessory: () -> Accessory
     ) {
         self.title = title
-        self.subtitle = subtitle
+        self.figure = figure
+        self.summary = summary
         self.systemImage = systemImage
         self.tint = tint
         self.accessory = accessory()
@@ -867,23 +871,26 @@ struct SidebarLabel<Accessory: View>: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            SymbolTile(systemImage, tint: tint, size: 26)
-            VStack(alignment: .leading, spacing: 1) {
-                Text(title).fontWeight(.medium).lineLimit(1)
-                if let subtitle {
-                    Text(subtitle).font(.caption).foregroundStyle(.secondary).lineLimit(1)
-                }
-            }
+            SymbolTile(systemImage, tint: tint, size: 24)
+            Text(title).fontWeight(.medium).lineLimit(1)
             Spacer(minLength: Spacing.xs)
             accessory
+            if let figure {
+                Text(figure)
+                    .font(.dataMonoCaption)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+            }
         }
-        .padding(.vertical, Spacing.xxs)
-        .accessibilityElement(children: .combine)
+        .padding(.vertical, Spacing.xs)
+        .help(summary)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(title), \(summary)")
     }
 }
 
 extension SidebarLabel where Accessory == EmptyView {
-    init(_ title: String, subtitle: String? = nil, systemImage: String, tint: Color = .hectorInfo) {
-        self.init(title, subtitle: subtitle, systemImage: systemImage, tint: tint) { EmptyView() }
+    init(_ title: String, figure: String? = nil, summary: String, systemImage: String, tint: Color = .hectorInfo) {
+        self.init(title, figure: figure, summary: summary, systemImage: systemImage, tint: tint) { EmptyView() }
     }
 }

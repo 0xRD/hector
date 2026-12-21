@@ -32,12 +32,12 @@ struct SidebarView: View {
     private var list: some View {
         List(selection: $selection) {
             Section(isExpanded: expanded("Netbite")) {
-                SidebarLabel("Connections", subtitle: connectionsSubtitle, systemImage: "globe", tint: .hectorOK)
+                SidebarLabel("Connections", figure: "\(monitor.liveConnectionCount)", summary: connectionsSummary,
+                             systemImage: "globe", tint: .hectorOK)
                     .tag(SidebarItem.allApps)
-                SidebarLabel("Blocklists", subtitle: blocklistSubtitle, systemImage: "nosign", tint: .hectorDanger) {
+                SidebarLabel("Blocklists", summary: blocklistSummary, systemImage: "nosign", tint: .hectorDanger) {
                     if blocking.pendingChanges > 0 {
-                        StatusPill("\(blocking.pendingChanges)", kind: .warning, systemImage: "clock", size: .small)
-                            .help("Pending changes")
+                        StatusPill("\(blocking.pendingChanges) pending", kind: .warning, systemImage: "clock", size: .small)
                     }
                 }
                 .tag(SidebarItem.blocklists)
@@ -45,12 +45,24 @@ struct SidebarView: View {
                 SidebarSectionHeader("Netbite", isExpanded: expanded("Netbite"))
             }
             Section(isExpanded: expanded("Security")) {
-                SidebarLabel("Persistence", subtitle: persistenceSubtitle, systemImage: "arrow.triangle.2.circlepath")
-                    .tag(SidebarItem.persistence)
-                SidebarLabel("Processes", subtitle: processesSubtitle, systemImage: "cpu")
-                    .tag(SidebarItem.processes)
-                SidebarLabel("Checkup", subtitle: checkupSubtitle, systemImage: "checklist")
-                    .tag(SidebarItem.checkup)
+                let persistence = security.persistenceToReview
+                SidebarLabel("Persistence", figure: persistence > 0 ? nil : security.persistence.map { "\($0.items.count)" },
+                             summary: persistenceSummary, systemImage: "arrow.triangle.2.circlepath") {
+                    if persistence > 0 { StatusPill("\(persistence)", kind: .warning, size: .small) }
+                }
+                .tag(SidebarItem.persistence)
+                let flagged = security.flaggedProcessCount
+                SidebarLabel("Processes", figure: flagged > 0 ? nil : security.processes.map { "\($0.processes.count)" },
+                             summary: processesSummary, systemImage: "cpu") {
+                    if flagged > 0 { StatusPill("\(flagged)", kind: .danger, systemImage: "exclamationmark.triangle.fill", size: .small) }
+                }
+                .tag(SidebarItem.processes)
+                let settings = checkup.toReviewCount
+                SidebarLabel("Checkup", figure: settings > 0 ? nil : checkup.report.map { "\($0.passedCount)" },
+                             summary: checkupSummary, systemImage: "checklist") {
+                    if settings > 0 { StatusPill("\(settings)", kind: .warning, size: .small) }
+                }
+                .tag(SidebarItem.checkup)
             } header: {
                 SidebarSectionHeader("Security", isExpanded: expanded("Security"))
             }
@@ -77,29 +89,29 @@ struct SidebarView: View {
         )
     }
 
-    private var connectionsSubtitle: String {
+    private var connectionsSummary: String {
         "\(monitor.apps.count) apps · \(monitor.liveConnectionCount) live"
     }
 
-    private var persistenceSubtitle: String {
+    private var persistenceSummary: String {
         guard let report = security.persistence else { return security.isScanningPersistence ? "Scanning…" : "Launch items, extensions…" }
-        let noted = report.items.filter { !$0.notes.isEmpty }.count
+        let noted = security.persistenceToReview
         return "\(report.items.count) items" + (noted > 0 ? " · \(noted) to review" : "")
     }
 
-    private var processesSubtitle: String {
+    private var processesSummary: String {
         guard let snapshot = security.processes else { return "Tree, signatures, flags" }
-        let flagged = security.processFlags.values.filter { !$0.isEmpty }.count
+        let flagged = security.flaggedProcessCount
         return "\(snapshot.processes.count) running" + (flagged > 0 ? " · \(flagged) flagged" : "")
     }
 
-    private var checkupSubtitle: String {
+    private var checkupSummary: String {
         guard let report = checkup.report else { return checkup.isRunning ? "Checking…" : "SIP, FileVault, firewall…" }
-        let toReview = report.count(.fail) + report.count(.warning)
+        let toReview = checkup.toReviewCount
         return "\(report.passedCount) of \(report.results.count) pass" + (toReview > 0 ? " · \(toReview) to review" : "")
     }
 
-    private var blocklistSubtitle: String {
+    private var blocklistSummary: String {
         guard blocking.isHelperReady else { return "Helper not installed" }
         return blocking.enforcedSummary ?? "Nothing blocked"
     }

@@ -47,15 +47,34 @@ struct KeyboardTapsView: View {
         @Bindable var state = state
         let taps = TapRow.grouped(visibleTaps)
         VStack(spacing: 0) {
-            header
-            Divider()
+            ScreenHeadline(headline, subtitle: summary)
+                .background(Color.surfaceCanvas)
             content(taps)
+            ScreenFooter(command: "hector taps", facts: footerFacts)
         }
         .fillsSplitPane()
         .inspector(isPresented: $state.showTapDetails) {
             KeyboardTapDetailView(security: security, tap: selectedTap)
                 .fillsSplitPane()
                 .inspectorColumnWidth(min: 300, ideal: 340, max: 460)
+        }
+        .toolbar {
+            ToolbarItemGroup(placement: .primaryAction) {
+                Button {
+                    Task { await refresh() }
+                } label: {
+                    Label("Refresh", systemImage: "arrow.clockwise")
+                }
+                .disabled(privacy.isLoadingTaps)
+                .keyboardShortcut("r", modifiers: .command)
+                .help("Read the list of taps again (⌘R)")
+                Menu {
+                    Toggle("Switched-Off Taps", isOn: $state.tapsShowSwitchedOff)
+                } label: {
+                    Label("Show", systemImage: "line.3.horizontal.decrease.circle")
+                }
+                .help("Also list taps their app has switched off: they receive nothing")
+            }
         }
         .task {
             if privacy.taps == nil { await refresh() }
@@ -92,21 +111,6 @@ struct KeyboardTapsView: View {
         }
     }
 
-    private var header: some View {
-        @Bindable var state = state
-        return ScreenHeader("Keyboard taps", subtitle: summary, systemImage: "keyboard", tint: .hectorInfo, pinned: true) {
-            Toggle("Switched off", isOn: $state.tapsShowSwitchedOff).toggleStyle(.checkbox)
-                .help("Also list taps their app has switched off: they receive nothing")
-            Button {
-                Task { await refresh() }
-            } label: {
-                Label("Refresh", systemImage: "arrow.clockwise")
-            }
-            .disabled(privacy.isLoadingTaps)
-            .keyboardShortcut("r", modifiers: .command)
-        }
-    }
-
     private func table(_ rows: [TapRow]) -> some View {
         @Bindable var privacy = privacy
         return Table(rows, selection: $privacy.selectedTap) {
@@ -137,6 +141,10 @@ struct KeyboardTapsView: View {
             }
             .width(min: 90, ideal: 120, max: 160)
         }
+        // The canvas of the other screens rather than the system's white stripes.
+        .alternatingRowBackgrounds(.disabled)
+        .scrollContentBackground(.hidden)
+        .canvasBackground()
     }
 
     private func refresh() async {
@@ -162,13 +170,26 @@ struct KeyboardTapsView: View {
         return privacy.taps?.first { $0.id == id }
     }
 
+    private var headline: String {
+        guard privacy.taps != nil else { return "Who can read the keyboard" }
+        switch privacy.listeningAppCount {
+        case 0: return "Nobody is reading your keys"
+        case 1: return "1 app receives your keystrokes"
+        case let count: return "\(count) apps receive your keystrokes"
+        }
+    }
+
     private var summary: String {
         guard let taps = privacy.taps else { return "Apps that receive your keystrokes through an event tap" }
         // A switched-off tap receives nothing, whatever its mode.
         let active = taps.filter { $0.isActive && $0.isEnabled }.count
         let off = taps.filter { !$0.isEnabled }.count
         let count = taps.count == 1 ? "1 keyboard tap" : "\(taps.count) keyboard taps"
-        return "\(count) · \(active) active" + (off > 0 ? " · \(off) switched off" : "") + " · read from the system's event tap list"
+        return "\(count) · \(active) can change keys" + (off > 0 ? " · \(off) switched off" : "")
+    }
+
+    private var footerFacts: [FooterFact] {
+        privacy.tapsLoadedAt.map { [FooterFact("read at \(Display.time($0))", help: "From the system's list of event taps.")] } ?? []
     }
 }
 

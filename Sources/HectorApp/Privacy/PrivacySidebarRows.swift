@@ -9,9 +9,11 @@ struct PrivacySidebarRows: View {
     let privacy: PrivacyController
 
     var body: some View {
-        SidebarLabel("Keyboard taps", subtitle: tapsSubtitle, systemImage: "keyboard")
+        SidebarLabel("Keyboard taps", figure: privacy.taps == nil ? nil : "\(privacy.listeningAppCount)", summary: tapsSummary,
+                     systemImage: "keyboard")
             .tag(SidebarItem.keyboardTaps)
-        SidebarLabel("Camera & mic", subtitle: devicesSubtitle, systemImage: "web.camera") {
+        SidebarLabel("Camera & mic", figure: privacy.isMonitoring && privacy.devicesInUse.isEmpty ? "off" : nil,
+                     summary: devicesSummary, systemImage: "web.camera") {
             if !privacy.devicesInUse.isEmpty {
                 StatusPill("On", kind: .warning, systemImage: "circle.fill", size: .small)
                     .help(privacy.devicesInUse.map(\.name).joined(separator: ", "))
@@ -20,14 +22,13 @@ struct PrivacySidebarRows: View {
         .tag(SidebarItem.captureDevices)
     }
 
-    private var tapsSubtitle: String {
-        guard let taps = privacy.taps else { return "Apps reading keystrokes" }
-        // Only what receives keystrokes counts: switched-off taps receive nothing.
-        let apps = Set(taps.filter(\.isEnabled).map(\.tapping.pid)).count
+    private var tapsSummary: String {
+        guard privacy.taps != nil else { return "Apps reading keystrokes" }
+        let apps = privacy.listeningAppCount
         return apps == 0 ? "Nobody listening" : (apps == 1 ? "1 app listening" : "\(apps) apps listening")
     }
 
-    private var devicesSubtitle: String {
+    private var devicesSummary: String {
         guard privacy.isMonitoring else { return "On and off log" }
         let inUse = privacy.devicesInUse
         if inUse.isEmpty { return "Nothing in use" }

@@ -45,6 +45,9 @@ final class CheckupController {
         report?.results.filter { previousStatus(of: $0) != nil }.count ?? 0
     }
 
+    /// Checks that fail or need a look.
+    var toReviewCount: Int { report.map { $0.count(.fail) + $0.count(.warning) } ?? 0 }
+
     func run() async {
         #if DEBUG
         if DemoData.isEnabled { return }

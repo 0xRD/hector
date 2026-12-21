@@ -54,8 +54,8 @@ struct ProcessesView: View {
         @Bindable var state = state
         let rows = visibleRows
         VStack(spacing: 0) {
-            header(rows: rows)
-            Divider()
+            ScreenHeadline(headline, subtitle: summary)
+                .background(Color.surfaceCanvas)
             if security.processes == nil {
                 EmptyStateView("Taking attendance…", systemImage: "cpu", message: "Listing every running process.")
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -79,6 +79,7 @@ struct ProcessesView: View {
             } else {
                 table(rows)
             }
+            ScreenFooter(command: footerCommand, facts: footerFacts)
         }
         .fillsSplitPane()
         .inspector(isPresented: $state.showProcessDetails) {
@@ -86,59 +87,56 @@ struct ProcessesView: View {
                 .fillsSplitPane()
                 .inspectorColumnWidth(min: 300, ideal: 340, max: 460)
         }
+        .toolbar { actions(rows: rows) }
         .task {
             if security.processes == nil { await security.refreshProcesses() }
         }
     }
 
-    private func header(rows: [ProcessRow]) -> some View {
+    /// Refresh at hand; what the list shows, and VirusTotal, in one menu.
+    @ToolbarContentBuilder
+    private func actions(rows: [ProcessRow]) -> some ToolbarContent {
         @Bindable var state = state
-        return ScreenHeader("Running processes", subtitle: summary, systemImage: "cpu", tint: .hectorInfo, pinned: true) {
-            // Sorting by a column replaces the tree; checking Tree again drops the sort.
-            Toggle("Tree", isOn: Binding(get: { state.processesAsTree && state.processesSortOrder.isEmpty },
-                                         set: { tree in
-                                             state.processesAsTree = tree
-                                             if tree { state.processesSortOrder = [] }
-                                         }))
-                .toggleStyle(.checkbox).fixedSize()
-                .help("Show children under their parent process. Click a column header to sort instead.")
-            Menu {
-                Toggle("Apple's Processes", isOn: $state.processesShowApple)
-                Divider()
-                Toggle("Only Listening on the Network", isOn: $state.processesListeningOnly)
-                Toggle("Only Flagged", isOn: $state.processesFlaggedOnly)
-            } label: {
-                let narrowed = state.processesListeningOnly || state.processesFlaggedOnly
-                Label(narrowed ? "Filtered" : "Show", systemImage: narrowed
-                      ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle")
-            }
-            .fixedSize()
-            .help("Apple's own processes (from /System, /usr, /bin and /sbin); only the processes other machines can connect to; "
-                + "only those running from a temporary, Downloads or hidden folder, or deleted code")
-            if security.isCheckingAll {
-                Button("Stop VirusTotal") { security.cancelVirusTotal() }
-            } else {
-                Button {
-                    security.checkAllVirusTotal(paths: rows.compactMap { row in
-                        // Apple's own binaries are not worth the quota.
-                        let path = row.process.executablePath
-                        return security.signature(of: path)?.trustLevel == .apple ? nil : path
-                    })
-                } label: {
-                    Label("VirusTotal", systemImage: "shield.lefthalf.filled").fixedSize()
-                }
-                .disabled(!security.hasAPIKey)
-                .help(security.hasAPIKey ? "Look up every listed non-Apple executable (hashes only, 4 per minute)"
-                                         : "Add your VirusTotal API key in Settings (⌘,) first")
-            }
+        ToolbarItemGroup(placement: .primaryAction) {
             Button {
                 Task { await security.refreshProcesses() }
             } label: {
                 Label("Refresh", systemImage: "arrow.clockwise")
             }
-            .fixedSize()
             .disabled(security.isLoadingProcesses)
             .keyboardShortcut("r", modifiers: .command)
+            .help("Read the running processes again (⌘R)")
+            Menu {
+                // Sorting by a column replaces the tree; checking Tree again drops the sort.
+                Toggle("As a Tree", isOn: Binding(get: { state.processesAsTree && state.processesSortOrder.isEmpty },
+                                                  set: { tree in
+                                                      state.processesAsTree = tree
+                                                      if tree { state.processesSortOrder = [] }
+                                                  }))
+                Toggle("Apple's Processes", isOn: $state.processesShowApple)
+                Divider()
+                Toggle("Only Listening on the Network", isOn: $state.processesListeningOnly)
+                Toggle("Only Flagged", isOn: $state.processesFlaggedOnly)
+                Divider()
+                if security.isCheckingAll {
+                    Button("Stop VirusTotal Lookups") { security.cancelVirusTotal() }
+                } else {
+                    Button(security.hasAPIKey ? "Check All with VirusTotal" : "Check All with VirusTotal (Needs a Key in Settings)") {
+                        security.checkAllVirusTotal(paths: rows.compactMap { row in
+                            // Apple's own binaries are not worth the quota.
+                            let path = row.process.executablePath
+                            return security.signature(of: path)?.trustLevel == .apple ? nil : path
+                        })
+                    }
+                    .disabled(!security.hasAPIKey)
+                }
+            } label: {
+                let narrowed = state.processesListeningOnly || state.processesFlaggedOnly
+                Label(narrowed ? "Filtered" : "Show", systemImage: narrowed
+                      ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle")
+            }
+            .help("Tree or flat list; Apple's own processes; only the processes other machines can connect to; "
+                + "only those running from a temporary, Downloads or hidden folder, or deleted code")
         }
     }
 
@@ -192,6 +190,10 @@ struct ProcessesView: View {
             }
             .width(min: 60, ideal: 72, max: 120)
         }
+        // The canvas of the other screens rather than the system's white stripes.
+        .alternatingRowBackgrounds(.disabled)
+        .scrollContentBackground(.hidden)
+        .canvasBackground()
         .contextMenu(forSelectionType: Int32.self) { pids in
             if pids.count == 1, let pid = pids.first,
                let process = security.processes?.processes.first(where: { $0.pid == pid }) {
@@ -257,16 +259,38 @@ struct ProcessesView: View {
         return ProcessRow(process: process, depth: 0, flags: security.processFlags[pid] ?? [])
     }
 
+    private var headline: String {
+        guard security.processes != nil else { return "What runs now" }
+        switch security.flaggedProcessCount {
+        case 0: return "No process is flagged"
+        case 1: return "1 process is worth a look"
+        case let count: return "\(count) processes are worth a look"
+        }
+    }
+
     private var summary: String {
-        guard let snapshot = security.processes else { return "Loading…" }
-        let flagged = security.processFlags.values.filter { !$0.isEmpty }.count
-        let source = snapshot.ranAsRoot || security.processesThroughHelper
-            ? "every user, through the helper"
-            : "other users' arguments hidden: install the helper to see them"
+        guard let snapshot = security.processes else { return "Reading the list of processes…" }
         let apple = snapshot.processes.filter(\.isAppleSystemCode).count
-        let count = state.processesShowApple ? "\(snapshot.processes.count) processes"
-            : "\(snapshot.processes.count - apple) processes (\(apple) of Apple's hidden)"
-        return "\(count) · \(flagged) flagged · \(source)"
+        return state.processesShowApple ? "\(snapshot.processes.count) processes"
+            : "\(snapshot.processes.count - apple) processes · \(apple) of Apple's hidden"
+    }
+
+    /// The command for what is on screen, filters included.
+    private var footerCommand: String {
+        var command = "hector processes"
+        if state.processesFlaggedOnly { command += " --flagged" }
+        if state.processesListeningOnly { command += " --listening" }
+        if !state.processesFlaggedOnly && !state.processesListeningOnly && state.processesAsTree && state.processesSortOrder.isEmpty {
+            command += " --tree"
+        }
+        return command
+    }
+
+    private var footerFacts: [FooterFact] {
+        guard let snapshot = security.processes else { return [] }
+        return [snapshot.ranAsRoot || security.processesThroughHelper
+            ? FooterFact("every user, through the helper")
+            : FooterFact("other users' arguments hidden", systemImage: "eye.slash", help: "Install the helper to see them.")]
     }
 }
 
@@ -299,7 +323,7 @@ private struct ConnectionCountCell: View {
             if connections.isEmpty {
                 Text("0").foregroundStyle(.tertiary)
             } else if blocked == 0 {
-                StatusPill("\(connections.count)", kind: .ok, systemImage: "network", size: .small)
+                Text("\(connections.count)").monospacedDigit()
             } else if blocked == connections.count {
                 StatusPill("\(connections.count)", kind: .danger, systemImage: "nosign", size: .small)
                     .help(blocked == 1 ? "Its connection goes to a blocked address" : "All \(blocked) connections go to blocked addresses")
@@ -448,9 +472,6 @@ struct ProcessDetailView: View {
                                 blockButton(address, process: process)
                             }
                         }
-                    }
-                    if blocking.pendingChanges > 0 {
-                        PendingBar(compact: true)
                     }
                 }
             } else {

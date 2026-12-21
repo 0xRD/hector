@@ -39,8 +39,9 @@ struct HectorApp: App {
                 .tint(.hectorOK)
                 // English words in dates and numbers formatted by SwiftUI (see `Display`).
                 .environment(\.locale, Display.locale)
-                // Small enough for a 13-inch screen with the Dock showing.
-                .frame(minWidth: 900, minHeight: 560)
+                // Small enough for a 13-inch screen with the Dock showing, wide enough for the
+                // sidebar, a list and its details panel side by side.
+                .frame(minWidth: 1000, minHeight: 560)
                 .task {
                     monitor.start()
                     await blocking.refresh()
