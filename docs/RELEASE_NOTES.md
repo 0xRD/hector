@@ -1,3 +1,17 @@
+## What's new in 0.6
+
+A clearer interface, with the same look.
+
+- **Every screen starts with its answer:** one sentence says what Hector found ("2 items are worth a look"), and the bottom of the window shows the matching `hector` command, copied with a click. Changes waiting to be applied show there too, on every screen.
+- **Quieter colors:** live, signed and passed are now plain text, so what needs a look stands out. Sidebar entries take one line, with a figure, or a label when something needs you.
+- **Blocklists in four tabs:** Active, Lists, Countries and My rules, instead of one long page.
+- **Settings in the main window** (⌘,), at the bottom of the sidebar: General, Helper, Notifications and API keys. Installing, updating and removing the helper are now in Settings → Helper.
+- **Fix: your blocklist could be lost.** While the helper did not answer, Hector took your list for one never applied, and Discard emptied it. Remove All Rules also emptied it when you cancelled the password dialog.
+- **Fix:** the toolbar said "Blocking on" as soon as the helper answered, even when nothing was blocked.
+- The window is at least 1000 points wide (it was 900), so that the details panel fits.
+
+The sidebar asks you to update the helper after installing. It works the same as the one in 0.5.3, so nothing stops working until you do.
+
 ## What's new in 0.5
 
 - **Notifications:** four switches in Settings → Notifications, all off by default: a camera or microphone turning on, an app starting to read keystrokes, something new set to start by itself, and an app connecting for the first time. They are made on this Mac and go nowhere else.
@@ -37,14 +51,14 @@ Netbite becomes **Hector**, a small all-in-one security app for macOS. Netbite s
 
 ## Install
 
-With Homebrew: `brew install --cask 0xrd/tap/hector` (or `brew upgrade` if you installed it that way), then step 3 below; after an upgrade, open **Blocklists** and click **Update helper…**. Otherwise:
+With Homebrew: `brew install --cask 0xrd/tap/hector` (or `brew upgrade` if you installed it that way), then step 3 below; after an upgrade, open **Settings → Helper** and click **Update Helper…**. Otherwise:
 
 1. Download **Hector-{{VERSION}}-macOS.zip** below and open it.
 2. Move **Hector.app** to your Applications folder.
 3. Open it. Hector is not notarized by Apple (that needs a paid developer account), so macOS refuses the first launch:
    - open **System Settings → Privacy & Security**, scroll down, and click **Open Anyway** next to the Hector message;
    - or, in Terminal: `xattr -dr com.apple.quarantine /Applications/Hector.app`
-4. To block destinations, open **Blocklists** and click **Install helper…**. macOS asks for an administrator password once.
+4. To block destinations, open **Settings → Helper** and click **Install Helper…**. macOS asks for an administrator password once.
 
 Hector runs on macOS 15 or later, on Apple silicon. Intel Macs are no longer supported by the release builds.
 

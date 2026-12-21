@@ -48,7 +48,7 @@ struct ListRow: View {
         ) {
             if enabled != applied {
                 PendingPill(isOn: enabled)
-            } else if applied, state?.updatedAt == nil {
+            } else if applied, blocking.isHelperReady, state?.updatedAt == nil {
                 StatusPill("Not downloaded", kind: state?.lastError == nil ? .neutral : .danger, size: .small)
             }
         } details: {
