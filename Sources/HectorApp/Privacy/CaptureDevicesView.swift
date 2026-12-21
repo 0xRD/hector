@@ -99,14 +99,10 @@ private struct InUseNowSection: View {
     var body: some View {
         let inUse = privacy.devicesInUse
         VStack(alignment: .leading, spacing: Spacing.md) {
-            SectionHeader("In use now", subtitle: inUse.isEmpty ? nil : "\(inUse.count) device\(inUse.count == 1 ? "" : "s") on")
-            Card {
-                if !privacy.isMonitoring {
-                    Text("Not monitoring.").font(.callout).foregroundStyle(.secondary)
-                } else if inUse.isEmpty {
-                    Label("No camera or microphone is in use.", systemImage: "checkmark.circle")
-                        .font(.callout).foregroundStyle(.secondary)
-                } else {
+            // With nothing on, or while paused, the headline says it.
+            if !inUse.isEmpty {
+                SectionHeader("In use now", subtitle: "\(inUse.count) device\(inUse.count == 1 ? "" : "s") on")
+                Card {
                     ForEach(inUse) { device in
                         DeviceRow(device: device, users: users(for: device))
                     }

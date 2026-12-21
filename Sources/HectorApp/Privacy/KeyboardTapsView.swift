@@ -141,6 +141,10 @@ struct KeyboardTapsView: View {
             }
             .width(min: 90, ideal: 120, max: 160)
         }
+        // The canvas of the other screens rather than the system's white stripes.
+        .alternatingRowBackgrounds(.disabled)
+        .scrollContentBackground(.hidden)
+        .canvasBackground()
     }
 
     private func refresh() async {

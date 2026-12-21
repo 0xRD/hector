@@ -151,6 +151,7 @@ struct PersistenceView: View {
                     }
                 } header: {
                     SectionHeader(category.title, systemImage: category.symbol, style: .eyebrow)
+                        .canvasSectionHeader(bottom: 6.5)
                 }
             }
             if let note = cronCoverageNote(items) {
