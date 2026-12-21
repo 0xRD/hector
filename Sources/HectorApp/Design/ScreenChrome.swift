@@ -212,10 +212,10 @@ struct PendingChangesBar: View {
                     }
                     Spacer(minLength: Spacing.sm)
                     if blocking.isWorking { ProgressView().controlSize(.small) }
-                    Button("Discard") { blocking.discard() }
-                        .fixedSize()
-                        .disabled(blocking.isWorking)
                     if blocking.isHelperReady {
+                        Button("Discard") { blocking.discard() }
+                            .fixedSize()
+                            .disabled(blocking.isWorking)
                         Button("Apply…") { Task { await blocking.apply() } }
                             .buttonStyle(.borderedProminent)
                             .fixedSize()

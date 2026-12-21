@@ -39,7 +39,7 @@ struct ListRow: View {
         let source = HostsListCatalog.source(id)
         let name = source?.name ?? id
         let enabled = blocking.isListEnabled(id)
-        let applied = blocking.applied.hostsLists.contains(id)
+        let applied = blocking.comparedWith.hostsLists.contains(id)
         let state = blocking.listState(id)
         BlockRow(
             id: "list:\(id)", kind: "List", title: name, figure: Self.figure(state),

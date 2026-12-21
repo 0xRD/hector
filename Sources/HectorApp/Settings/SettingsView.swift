@@ -175,6 +175,7 @@ private struct VirusTotalSettings: View {
                     SecureField("New API key", text: $state.apiKeyDraft, prompt: Text("Paste the key here"))
                         .labelsHidden()
                         .textFieldStyle(.roundedBorder)
+                        .multilineTextAlignment(.leading)
                         .frame(maxWidth: 360)
                         .onSubmit(save)
                 }

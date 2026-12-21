@@ -69,7 +69,7 @@ private struct CountryRow: View {
         HStack(spacing: Spacing.sm + 2) {
             CountryBadge(code: code, showName: false)
             Text(name).fontWeight(.medium).lineLimit(1)
-            if blocked != blocking.applied.blockedCountries.contains(code) { PendingPill(isOn: blocked) }
+            if blocked != blocking.comparedWith.blockedCountries.contains(code) { PendingPill(isOn: blocked) }
             Spacer(minLength: Spacing.xs)
             if contactedCount > 0 {
                 Text("\(contactedCount) seen")
