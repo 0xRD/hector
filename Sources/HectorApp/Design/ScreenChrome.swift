@@ -197,10 +197,19 @@ struct PendingChangesBar: View {
                     Text(count == 1 ? "1 change waiting" : "\(count) changes waiting")
                         .fontWeight(.semibold)
                         .fixedSize()
-                    Text(blocking.lastError ?? "\(blocking.changesSummary). Nothing changes until you apply.")
-                        .foregroundStyle(blocking.lastError == nil ? Color.secondary : Color.hectorDanger)
+                    if let error = blocking.lastError {
+                        Text(error).foregroundStyle(Color.hectorDanger).lineLimit(1).help(error)
+                    } else {
+                        // Whole or not at all: a cut sentence says nothing.
+                        ViewThatFits(in: .horizontal) {
+                            Text("\(blocking.changesSummary). Nothing changes until you apply.")
+                            Text("\(blocking.changesSummary).")
+                            Text("")
+                        }
+                        .foregroundStyle(.secondary)
                         .lineLimit(1)
-                        .help(blocking.lastError ?? "Applying reloads pf (the macOS firewall) and rewrites Hector's part of /etc/hosts.")
+                        .help("\(blocking.changesSummary). Applying reloads pf (the macOS firewall) and rewrites Hector's part of /etc/hosts.")
+                    }
                     Spacer(minLength: Spacing.sm)
                     if blocking.isWorking { ProgressView().controlSize(.small) }
                     Button("Discard") { blocking.discard() }
