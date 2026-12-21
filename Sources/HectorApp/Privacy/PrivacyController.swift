@@ -35,8 +35,9 @@ final class PrivacyController {
 
     // MARK: - Keyboard taps
 
-    /// Apps that receive keystrokes now. Switched-off taps receive nothing and do not count.
-    var listeningAppCount: Int { Set((taps ?? []).filter(\.isEnabled).map(\.tapping.pid)).count }
+    /// Apps that receive keystrokes now, by name: one app can listen from several processes.
+    /// Switched-off taps receive nothing and do not count.
+    var listeningAppCount: Int { Set((taps ?? []).filter(\.isEnabled).map(\.tapping.displayName)).count }
 
     func refreshTaps() async {
         guard !isLoadingTaps else { return }
