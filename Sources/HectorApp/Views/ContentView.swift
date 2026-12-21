@@ -77,12 +77,11 @@ struct ContentView: View {
                     VSplitView {
                         // The map is width-bound (2.5:1); taller would only add empty bands.
                         mapCard(rows: rows, allCountryRows: allCountryRows)
-                            .frame(minHeight: 160, idealHeight: 380, maxHeight: 480)
+                            .frame(minHeight: 160, idealHeight: 400, maxHeight: 510)
                         DestinationListView(groups: groups, selection: $state.selectedDestination, hovered: $state.hovered)
                             .frame(minHeight: 160)
                     }
-                    Divider()
-                    StatusBar()
+                    ScreenFooter(command: "hector connections", facts: footerFacts)
                 }
                 .fillsSplitPane()
                 .inspector(isPresented: $state.showInspector) {
@@ -97,7 +96,6 @@ struct ContentView: View {
             }
         }
         .navigationTitle(title)
-        .navigationSubtitle(isNetworkScreen ? "\(monitor.liveConnectionCount) live connections" : "")
         .toolbar {
             ToolbarItem(placement: .principal) {
                 if isNetworkScreen {
@@ -118,15 +116,6 @@ struct ContentView: View {
                     .labelStyle(BadgeLabelStyle(color: .hectorInfo, iconSize: 9))
                     .buttonStyle(.plain)
                     .help("Hector \(release.version) is available. You have \(HectorVersion.current).")
-                }
-                if blocking.isHelperReady {
-                    Label("Blocking on", systemImage: "shield.fill")
-                        .labelStyle(BadgeLabelStyle(color: .hectorOK, iconSize: 9))
-                        .help("The helper enforces your blocklist with pf, for every app on this Mac.")
-                } else {
-                    Label("Observe only", systemImage: "eye")
-                        .labelStyle(BadgeLabelStyle(color: .secondary, iconSize: 9))
-                        .help("Install the helper from Blocklists to block destinations.")
                 }
                 if isNetworkScreen {
                     Toggle(isOn: $monitor.isPaused) {
@@ -229,8 +218,8 @@ struct ContentView: View {
     // MARK: - Map
 
     private func mapCard(rows: [DestinationRow], allCountryRows: [DestinationRow]) -> some View {
-        VStack(alignment: .leading, spacing: Spacing.md) {
-            MapCardHeader(rows: rows, allCountryRows: allCountryRows, monitor: monitor, state: state)
+        VStack(alignment: .leading, spacing: 0) {
+            ConnectionsHeadline(rows: rows, allCountryRows: allCountryRows, monitor: monitor, state: state)
             WorldMapView(
                 rows: rows,
                 focusAppID: selectedAppID,
@@ -251,10 +240,16 @@ struct ContentView: View {
                     .padding(.leading, Spacing.xl)
                     .allowsHitTesting(false)
             }
+            // Beside the zoom buttons, which keep the corner.
+            .overlay(alignment: .bottomTrailing) {
+                MapLegend()
+                    .padding(.trailing, 64)
+                    .padding(.bottom, Spacing.md)
+                    .allowsHitTesting(false)
+            }
+            .padding(.horizontal, Spacing.xl)
+            .padding(.bottom, Spacing.md)
         }
-        .padding(.horizontal, Spacing.lg)
-        .padding(.top, Spacing.md)
-        .padding(.bottom, Spacing.md)
         .canvasBackground()
     }
 
@@ -281,6 +276,31 @@ struct ContentView: View {
         }
         guard let id = selectedAppID else { return "Connections" }
         return monitor.apps[id]?.name ?? "Hector"
+    }
+
+    /// What the figures of this screen rest on: how often they are read, and through what.
+    private var footerFacts: [FooterFact] {
+        var facts: [FooterFact] = []
+        if monitor.seesAllProcesses {
+            facts.append(FooterFact("every process, through the helper"))
+        } else if monitor.helperDidNotAnswer {
+            facts.append(FooterFact("the helper did not answer: your processes only", kind: .warning,
+                                    help: "System daemons and other users' processes are missing until the helper answers again. Check Blocklists → helper."))
+        } else if monitor.unreadableProcessCount > 0 {
+            facts.append(FooterFact("\(monitor.unreadableProcessCount) processes of other users hidden", systemImage: "eye.slash",
+                                    help: "System daemons belong to root. Install the helper (Blocklists) to see them."))
+        }
+        switch monitor.geoStatus {
+        case .ready(let ranges): facts.append(FooterFact("GeoIP \(Display.count(ranges)) ranges", help: "DB-IP Lite. Every lookup stays on this Mac."))
+        case .loading: facts.append(FooterFact("GeoIP loading…"))
+        case .downloading: facts.append(FooterFact("GeoIP downloading…"))
+        case .missing: facts.append(FooterFact("GeoIP not installed"))
+        case .failed: facts.append(FooterFact("GeoIP error", kind: .warning))
+        }
+        facts.append(monitor.isPaused
+            ? FooterFact("paused", systemImage: "pause.fill", help: "Updates are frozen. Resume from the toolbar.")
+            : FooterFact("live, every second", help: "Connections are read with libproc every second."))
+        return facts
     }
 
     /// Every destination of the chosen app (or every app) that passes the filter and the search,
@@ -328,10 +348,8 @@ struct ContentView: View {
     }
 }
 
-/// Title, counts and legend above the map. Drops the counts when the column is narrow.
-///
-/// The app and country counts are also the filters: each lists its apps or countries.
-private struct MapCardHeader: View {
+/// Where the apps connect to, in one sentence, with the app and country filters.
+private struct ConnectionsHeadline: View {
     let rows: [DestinationRow]
     /// The rows before the country filter, for the list of countries.
     let allCountryRows: [DestinationRow]
@@ -339,51 +357,30 @@ private struct MapCardHeader: View {
     let state: WindowState
 
     var body: some View {
-        HStack(alignment: .center, spacing: Spacing.md) {
-            // The Netbite module glyph: this is the network part of the app.
-            NetbiteLogo(lineWidth: 2)
-                .frame(width: 26, height: 26)
-            VStack(alignment: .leading, spacing: Spacing.xxs) {
-                HStack(spacing: Spacing.sm) {
-                    Text("Destination map")
-                        .font(.sectionTitle)
-                        .fixedSize()
-                        .accessibilityAddTraits(.isHeader)
-                    if let id = state.appFilter {
-                        AppFilterChip(name: monitor.apps[id]?.name ?? "App") { state.appFilter = nil }
-                    }
-                    if let country = state.countryFilter {
-                        CountryFilterChip(country: country) { state.countryFilter = nil }
-                    }
-                }
-                Text(state.countryFilter == nil && state.appFilter == nil
-                     ? "Hover a line to see which apps use it. Click a country to show only it."
-                     : "Hover a line to see which app owns it. Click it for details.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
+        ScreenHeadline(title, subtitle: subtitle) {
+            HStack(spacing: Spacing.sm) {
+                AppFilterMenu(monitor: monitor, state: state)
+                countryMenu
             }
-            Spacer(minLength: Spacing.sm)
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: Spacing.lg) {
-                    Metric("\(rows.count)", label: rows.count == 1 ? "destination" : "destinations")
-                    AppFilterMenu(monitor: monitor, state: state)
-                    countryMenu
-                    Divider().frame(height: 30)
-                    MapLegend()
-                }
-                HStack(spacing: Spacing.lg) {
-                    AppFilterMenu(monitor: monitor, state: state)
-                    countryMenu
-                    MapLegend()
-                }
-                HStack(spacing: Spacing.lg) {
-                    AppFilterMenu(monitor: monitor, state: state)
-                    countryMenu
-                }
-            }
-            .layoutPriority(1)
+            .fixedSize()
         }
+    }
+
+    private var title: String {
+        guard !rows.isEmpty else { return "No destination to show" }
+        let destinations = rows.count == 1 ? "1 destination" : "\(rows.count) destinations"
+        if let country = state.countryFilter { return "\(destinations) in \(Countries.name(country))" }
+        let countries = Set(rows.compactMap(\.destination.country)).count
+        guard countries > 0 else { return destinations }
+        return "\(destinations) in \(countries == 1 ? "1 country" : "\(countries) countries")"
+    }
+
+    private var subtitle: String {
+        let live = rows.reduce(0) { $0 + $1.destination.liveConnections }
+        let apps = Set(rows.map(\.app.id)).count
+        let connections = live == 1 ? "1 live connection" : "\(live) live connections"
+        if let id = state.appFilter { return "\(connections) from \(monitor.apps[id]?.name ?? "one app")" }
+        return "\(connections) from \(apps == 1 ? "1 app" : "\(apps) apps")"
     }
 
     /// Countries by number of destinations, most first.
@@ -411,60 +408,14 @@ private struct MapCardHeader: View {
                 }
             }
         } label: {
-            FilterMenuLabel(value: "\(countries.count)", label: countries.count == 1 ? "country" : "countries", hoverID: "map-filter:country")
+            FilterMenuLabel(name: "Country", value: state.countryFilter.map { Countries.name($0) }, hoverID: "map-filter:country")
         }
         .menuStyle(.button)
         .buttonStyle(.plain)
         .menuIndicator(.hidden)
         .fixedSize()
         .help("Show only one country")
-        .disabled(countries.isEmpty)
-    }
-}
-
-/// The country the screen is narrowed to, with a button to show every country again.
-private struct CountryFilterChip: View {
-    let country: String
-    let clear: () -> Void
-
-    var body: some View {
-        Button(action: clear) {
-            HStack(spacing: 5) {
-                Text(country).font(.caption2.weight(.bold).monospaced())
-                Text(Countries.name(country)).font(.caption.weight(.semibold)).lineLimit(1)
-                Image(systemName: "xmark.circle.fill").font(.caption)
-            }
-            .padding(.horizontal, 8)
-            .padding(.vertical, 3)
-            .foregroundStyle(Color.hectorOK)
-            .background(Color.hectorOKWash, in: Capsule())
-        }
-        .buttonStyle(.plain)
-        .help("Show every country")
-        .accessibilityLabel("Only \(Countries.name(country)). Show every country")
-    }
-}
-
-/// The app the screen is narrowed to, with a button to show every app again.
-private struct AppFilterChip: View {
-    let name: String
-    let clear: () -> Void
-
-    var body: some View {
-        Button(action: clear) {
-            HStack(spacing: 5) {
-                Image(systemName: "app.badge.checkmark").font(.caption2.weight(.bold))
-                Text(name).font(.caption.weight(.semibold)).lineLimit(1)
-                Image(systemName: "xmark.circle.fill").font(.caption)
-            }
-            .padding(.horizontal, 8)
-            .padding(.vertical, 3)
-            .foregroundStyle(Color.hectorOK)
-            .background(Color.hectorOKWash, in: Capsule())
-        }
-        .buttonStyle(.plain)
-        .help("Show every app")
-        .accessibilityLabel("Only \(name). Show every app")
+        .disabled(countries.isEmpty && state.countryFilter == nil)
     }
 }
 
@@ -543,88 +494,40 @@ private struct GeoBanner: View {
     }
 }
 
-private struct StatusBar: View {
-    @Environment(ConnectionMonitor.self) private var monitor
-
-    var body: some View {
-        HStack(spacing: Spacing.md) {
-            HStack(spacing: 6) {
-                StatusDot(kind: monitor.isPaused ? .neutral : .ok, size: 7)
-                Text(monitor.isPaused ? "Paused" : "Live · refreshed every second")
-            }
-            .help(monitor.isPaused ? "Updates are frozen. Resume from the toolbar." : "Connections are read with libproc every second.")
-            separator
-            Label(geoText, systemImage: "globe")
-            if monitor.seesAllProcesses {
-                separator
-                Label("All processes, through the helper", systemImage: "checkmark.shield")
-            } else if monitor.helperDidNotAnswer {
-                separator
-                Label("The helper did not answer: your own processes only", systemImage: "exclamationmark.triangle")
-                    .foregroundStyle(Color.hectorWarning)
-                    .help("System daemons and other users' processes are missing until the helper answers again. Check Blocklists → helper.")
-            } else if monitor.unreadableProcessCount > 0 {
-                separator
-                Label("\(monitor.unreadableProcessCount) processes of other users are hidden", systemImage: "eye.slash")
-                    .help("System daemons belong to root. Install the helper (Blocklists) to see them.")
-            }
-            Spacer()
-            Text("Hector \(HectorVersion.current)")
-        }
-        .labelStyle(StatusBarLabelStyle())
-        .font(.caption)
-        .foregroundStyle(.secondary)
-        .lineLimit(1)
-        .padding(.horizontal, Spacing.lg)
-        .padding(.vertical, 6)
-        .background(Color.surfaceCanvas)
-    }
-
-    private var separator: some View {
-        Divider().frame(height: 10)
-    }
-
-    private var geoText: String {
-        switch monitor.geoStatus {
-        case .ready(let ranges): "GeoIP: DB-IP Lite, \(Display.count(ranges)) ranges"
-        case .loading: "GeoIP: loading…"
-        case .downloading: "GeoIP: downloading…"
-        case .missing: "GeoIP: not installed"
-        case .failed: "GeoIP: error"
-        }
-    }
-}
-
-/// Small icon, tight spacing.
-private struct StatusBarLabelStyle: LabelStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        HStack(spacing: 4) {
-            configuration.icon.imageScale(.small)
-            configuration.title
-        }
-    }
-}
-
-/// The face of the app and country filters: a count with a chevron, clickable on its whole
-/// padded area (not only on the glyphs), with a soft wash under the pointer.
+/// The face of the app and country filters: "App All" with a chevron, tinted once it narrows the
+/// screen. Clickable on its whole padded area, with a soft wash under the pointer.
 private struct FilterMenuLabel: View {
-    let value: String
-    let label: String
+    let name: String
+    /// What the screen is narrowed to; `nil` shows everything.
+    let value: String?
     let hoverID: String
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 3) {
-            Metric(value, label: label)
+        HStack(spacing: 5) {
+            Text(name).foregroundStyle(value == nil ? Color.secondary : Color.hectorOK)
+            Text(Self.short(value ?? "All")).fontWeight(.medium)
             Image(systemName: "chevron.down").font(.caption2.weight(.semibold)).foregroundStyle(.secondary)
         }
-        .padding(.horizontal, Spacing.sm)
-        .padding(.vertical, Spacing.xs)
-        .hoverHighlight(hoverID, cornerRadius: Radius.md)
+        .font(.callout)
+        .lineLimit(1)
+        .foregroundStyle(value == nil ? Color.primary : Color.hectorOK)
+        .padding(.horizontal, 10)
+        .padding(.vertical, 5)
+        .hoverHighlight(hoverID, cornerRadius: 14)
+        .background(value == nil ? Color.surfaceCard : Color.hectorOKWash, in: Capsule())
+        .overlay(Capsule().strokeBorder(Color.surfaceStroke, lineWidth: 1))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(name): \(value ?? "All")")
+    }
+
+    /// Bundle identifiers can stand in for a name; the filters must not push the title away.
+    private static func short(_ text: String) -> String {
+        text.count > 22 ? String(text.prefix(21)) + "…" : text
     }
 }
 
 /// Narrows the Connections screen, map and list, to one app. Sits next to the country filter in
-/// the map's header and looks like it: a count that opens a menu.
+/// the headline and looks like it.
 private struct AppFilterMenu: View {
     let monitor: ConnectionMonitor
     let state: WindowState
@@ -645,14 +548,14 @@ private struct AppFilterMenu: View {
                 ForEach(apps.filter { $0.kind == .system }) { item(for: $0) }
             }
         } label: {
-            FilterMenuLabel(value: "\(apps.count)", label: apps.count == 1 ? "app" : "apps", hoverID: "map-filter:app")
+            FilterMenuLabel(name: "App", value: state.appFilter.map { monitor.apps[$0]?.name ?? "One app" }, hoverID: "map-filter:app")
         }
         .menuStyle(.button)
         .buttonStyle(.plain)
         .menuIndicator(.hidden)
         .fixedSize()
         .help("Show only one app")
-        .disabled(apps.isEmpty)
+        .disabled(apps.isEmpty && state.appFilter == nil)
     }
 
     private func item(for app: AppGroup) -> some View {

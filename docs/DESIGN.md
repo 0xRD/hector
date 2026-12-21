@@ -29,7 +29,7 @@ helmet. Calm by default, very clear when something deserves a look, never alarmi
 ### How the modules sit together
 
 Hector is the app and the character; each module is one part of the watch he keeps. A module is
-one sidebar section or entry, one `ScreenHeader`, and speaks the same verdict language
+one sidebar section or entry, one `ScreenHeadline`, and speaks the same verdict language
 (section 7).
 
 | Module | What it watches | Status | Glyph |
@@ -44,8 +44,8 @@ one sidebar section or entry, one `ScreenHeader`, and speaks the same verdict la
 
 Only Netbite has its own drawn glyph, because it had a name before Hector did. New modules use an
 SF Symbol on a hexagon tile, in lavender (`hectorInfo`) unless their color carries meaning
-(Blocklists are clay). The Netbite glyph appears where the network module is named (the map
-header today, its sidebar section later).
+(Blocklists are clay). The Netbite glyph is kept for places that introduce the network module; no
+screen shows it today.
 
 ## 2. Principles
 
@@ -54,7 +54,8 @@ header today, its sidebar section later).
 2. **One verdict language.** Five status kinds, each with its own color *and* symbol shape, used
    identically in every module.
 3. **Calm by default.** Most things are fine, so most of the interface is neutral. Color is
-   spent on verdicts and on the one primary action of a view.
+   spent on what deserves a look and on the one primary action of a view. The normal state (live,
+   signed, passed) is gray text, so an exception is the only pill in its column.
 4. **Explain the consequence.** Next to every action that changes the system: what it does,
    whether it can be undone, and when it takes effect ("Nothing changes until you apply").
 5. **Hierarchy through type and space**, not boxes. Cards group related facts; they are not
@@ -286,17 +287,20 @@ family: same 24-point grid, similar stroke weight, rounded caps.
 - Short and functional: hover 0.12 s (`Motion.quick`), selection and appearance 0.25 s snappy
   (`Motion.standard`), layout 0.4 s smooth (`Motion.gentle`).
 - Always through `.motion(_:value:)`, which drops the animation under **Reduce Motion**.
-- One ambient animation only: the "live" dot of the status bar breathes slowly (`StatusDot`
-  with `pulsing: true`, off under Reduce Motion and while paused). Nothing else loops.
+- At most one ambient animation in a window: a `StatusDot` with `pulsing: true`, off under Reduce
+  Motion and while paused. Nothing else loops.
 - Numbers change with a numeric content transition (`Metric`).
 
 ## 10. Components
 
-All in `Sources/HectorApp/Design/Components.swift`, documented with `///` comments.
+In `Sources/HectorApp/Design/Components.swift` and `ScreenChrome.swift`, documented with `///` comments.
 
 | Component | Spec |
 |---|---|
-| `ScreenHeader(title, subtitle:, systemImage:, tint:, pinned:) { trailing }` | 44 pt hexagon tile, `displayTitle`, secondary subtitle, trailing actions. `pinned: true` makes a compact bar (34 pt tile, `sectionTitle`, canvas background, bottom hairline) to sit above a `List`/`Table`. |
+| `ScreenHeadline(title, subtitle:) { trailing }` | The top of every screen: the verdict in one `displayTitle` sentence ("2 items are worth a look"), then a quiet line of context. Never repeats the screen's name, which the sidebar and toolbar already show. `trailing` is only for filters of what is right below; actions go in the toolbar. |
+| `ScreenFooter(command:, facts:)` | The bottom of every screen: `PendingChangesBar` when changes wait, then a 28 pt strip with the equivalent `hector` command (one click copies it) and a few `FooterFact`s in gray mono ("scanned at 6:10 AM"). A fact takes a `kind` only when it needs a look. |
+| `PendingChangesBar` | The one place that says changes wait to be applied, with Discard and Apply. Part of `ScreenFooter`; do not add another. |
+| `ScreenHeader(title, subtitle:, systemImage:, tint:, pinned:) { trailing }` | Older screen header, replaced by `ScreenHeadline`; do not use it in new screens. 44 pt hexagon tile, `displayTitle`, secondary subtitle, trailing actions. `pinned: true` makes a compact bar (34 pt tile, `sectionTitle`, canvas background, bottom hairline) to sit above a `List`/`Table`. |
 | `SectionHeader(title, subtitle:, systemImage:, style:) { trailing }` | `.title`: serif Title 3 with optional symbol and subtitle. `.eyebrow`: uppercase caption for groups in cards and inspectors. Marked as a header for VoiceOver. |
 | `Card(padding:, spacing:, tint:) { … }` | Full-width VStack on `cardSurface`: radius 14, padding 16. `tint` for a selected / blocked state. |
 | `.cardSurface(cornerRadius:, tint:)`, `.insetSurface(cornerRadius:)`, `.canvasBackground()` | The three surfaces as modifiers. |
@@ -308,7 +312,7 @@ All in `Sources/HectorApp/Design/Components.swift`, documented with `///` commen
 | `DetailRow(label, value:, monospaced:)` / `DetailRow(label) { view }` | Label in a 104 pt secondary column, value selectable; combined for VoiceOver. |
 | `Metric(value, label:, tint:)` | Rounded tabular number over a caption. |
 | `SymbolTile(systemImage, tint:, size:, shape:)` | Hexagon (default), rounded square or circle tile. |
-| `SidebarLabel(title, subtitle:, systemImage:, tint:) { accessory }` | 26 pt hexagon tile, medium title, caption subtitle, trailing accessory (count pill, sparkline). |
+| `SidebarLabel(title, figure:, summary:, systemImage:, tint:) { accessory }` | One line: 24 pt hexagon tile, medium title, then a gray figure or, when something needs a look, a pill. The summary is the tooltip and the VoiceOver text. |
 | `CodeTag(text, tint:)` | Monospaced 10.5 pt tag with hairline, radius 4. |
 | `Hexagon(cornerRadius:)` | The badge shape of tiles and of the empty-state halo. |
 | `.hoverHighlight(id, cornerRadius:)` | Soft hover wash for rows and tiles outside a `List`. |
@@ -321,21 +325,28 @@ Network-specific: `StatusBadge` (destination verdict), `CountryBadge`, `Sparklin
 ### Screen recipe
 
 ```
-ScrollView {
-    VStack(alignment: .leading, spacing: Spacing.xl) {
-        ScreenHeader("Persistence", subtitle: "…", systemImage: "arrow.triangle.2.circlepath") { … }
-        Banner(…)                     // only when something needs attention
-        SectionHeader("Launch agents", subtitle: "…")
-        Card { … rows … }
+VStack(spacing: 0) {
+    ScrollView {
+        VStack(alignment: .leading, spacing: 0) {
+            ScreenHeadline("2 settings to look at", subtitle: "…")
+            VStack(alignment: .leading, spacing: Spacing.xl) {
+                Banner(…)                 // only when something needs attention
+                SectionHeader("Needs attention", subtitle: "…")
+                Card { … rows … }
+            }
+            .padding(.horizontal, Spacing.xl)
+        }
     }
-    .padding(Spacing.xl + 4)
+    ScreenFooter(command: "hector checkup", facts: […])
 }
 .canvasBackground()
+.toolbar { … Refresh (⌘R), then one menu for the rest … }
 ```
 
-For table screens: `ScreenHeader(…, pinned: true)` above the `Table` or `List`, with
-`.scrollContentBackground(.hidden).canvasBackground()` on the list; inspector content in `Card`s
-with `SectionHeader(style: .eyebrow)` and `DetailRow`s; `EmptyStateView` when nothing matches.
+For table screens: the headline and the footer stay outside the `Table` or `List`, which has
+`.scrollContentBackground(.hidden).canvasBackground()` and no striped rows; inspector content in
+`Card`s with `SectionHeader(style: .eyebrow)` and `DetailRow`s, actions first; `EmptyStateView`
+when nothing matches. The footer goes inside the `.inspector`, so it spans the content only.
 
 ## 11. What we borrowed, and why
 

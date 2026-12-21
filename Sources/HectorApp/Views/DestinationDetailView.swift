@@ -42,10 +42,11 @@ struct DestinationDetailView: View {
                     .help("Hide the details panel (⌥⌘I)")
                     .accessibilityLabel("Hide details")
                 }
+            // Under the name: blocking is what this panel is opened for.
+            actionsCard(row)
             detailsCard(row.destination)
             activityCard(row.destination)
             usedByCard
-            actionsCard(row)
         }
     }
 
@@ -193,9 +194,6 @@ struct DestinationDetailView: View {
                         .frame(maxWidth: .infinity)
                 }
                 .controlSize(.large)
-            }
-            if blocking.pendingChanges > 0 {
-                PendingBar(compact: true)
             }
             Text("Blocking applies to every app on this Mac: \(address.description) goes to the pf table, a country to its own table." as String)
                 .font(.caption)

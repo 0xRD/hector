@@ -415,3 +415,13 @@ final class SecurityController {
         refreshKeyState()
     }
 }
+
+// MARK: - What needs a look
+
+extension SecurityController {
+    /// Persistence items with a note, the same count in the sidebar and on the screen.
+    var persistenceToReview: Int { persistence?.items.filter { !$0.notes.isEmpty }.count ?? 0 }
+
+    /// Processes with at least one flag.
+    var flaggedProcessCount: Int { processFlags.values.filter { !$0.isEmpty }.count }
+}

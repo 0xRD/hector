@@ -45,8 +45,7 @@ struct PersistenceView: View {
         @Bindable var state = state
         let items = visibleItems
         VStack(spacing: 0) {
-            header(items: items)
-            Divider()
+            header
             if security.persistence == nil {
                 EmptyStateView(security.isScanningPersistence ? "Hector is looking around…" : "Not scanned yet",
                                systemImage: "magnifyingglass",
@@ -66,6 +65,7 @@ struct PersistenceView: View {
             } else {
                 list(items)
             }
+            ScreenFooter(command: "hector persistence", facts: footerFacts)
         }
         .fillsSplitPane()
         .inspector(isPresented: $state.showPersistenceDetails) {
@@ -73,40 +73,16 @@ struct PersistenceView: View {
                 .fillsSplitPane()
                 .inspectorColumnWidth(min: 300, ideal: 340, max: 460)
         }
+        .toolbar { actions(items) }
+        .onChange(of: security.includeAppleItems) { Task { await security.scanPersistence() } }
         .task {
             if security.persistence == nil { await security.scanPersistence() }
         }
     }
 
-    private func header(items: [PersistenceItem]) -> some View {
-        @Bindable var security = security
-        return VStack(alignment: .leading, spacing: Spacing.sm) {
-            ScreenHeader("What starts by itself", subtitle: summary(items), systemImage: "arrow.triangle.2.circlepath",
-                         tint: .hectorInfo, pinned: true) {
-                Toggle("Apple", isOn: $security.includeAppleItems).fixedSize()
-                    .help("Show Apple's own launch items and extensions")
-                    .toggleStyle(.checkbox)
-                    .onChange(of: security.includeAppleItems) { Task { await security.scanPersistence() } }
-                checkAllButton(items)
-                if security.rootDetailsHidden {
-                    Button("Show Root's Details…") { Task { await security.scanPersistence(askingForRootDetails: true) } }
-                        .fixedSize()
-                        .disabled(security.isScanningPersistence)
-                        .help("Asks for an administrator's password, then shows what root's cron jobs, login hooks and SSH keys say. They are hidden again after five minutes.")
-                }
-                if !security.newPersistenceItems.isEmpty {
-                    Button("Mark as Seen") { security.markPersistenceAsSeen() }
-                        .fixedSize()
-                        .help("Removes the “New” label from the items that appeared since an earlier scan")
-                }
-                Button {
-                    Task { await security.scanPersistence() }
-                } label: {
-                    Label("Rescan", systemImage: "arrow.clockwise")
-                }
-                .fixedSize()
-                .disabled(security.isScanningPersistence)
-            }
+    private var header: some View {
+        VStack(alignment: .leading, spacing: Spacing.sm) {
+            ScreenHeadline(headline, subtitle: summary)
             ForEach(sourceNotes, id: \.self) { note in
                 Banner(note.title, message: note.message, kind: note.kind)
                     .padding(.horizontal, Spacing.xl)
@@ -116,15 +92,47 @@ struct PersistenceView: View {
         .background(Color.surfaceCanvas)
     }
 
+    /// Rescan at hand; what is needed now and then in one menu.
+    @ToolbarContentBuilder
+    private func actions(_ items: [PersistenceItem]) -> some ToolbarContent {
+        @Bindable var security = security
+        ToolbarItemGroup(placement: .primaryAction) {
+            Button {
+                Task { await security.scanPersistence() }
+            } label: {
+                Label("Rescan", systemImage: "arrow.clockwise")
+            }
+            .disabled(security.isScanningPersistence)
+            .keyboardShortcut("r", modifiers: .command)
+            .help("Read again what starts by itself (⌘R)")
+            Menu {
+                Toggle("Show Apple's Items", isOn: $security.includeAppleItems)
+                Divider()
+                checkAllButton(items)
+                if security.rootDetailsHidden {
+                    // Asks for an administrator's password; hidden again after five minutes.
+                    Button("Show Root's Details…") { Task { await security.scanPersistence(askingForRootDetails: true) } }
+                        .disabled(security.isScanningPersistence)
+                }
+                if !security.newPersistenceItems.isEmpty {
+                    Button("Mark New Items as Seen") { security.markPersistenceAsSeen() }
+                }
+            } label: {
+                Label("More", systemImage: "ellipsis.circle")
+            }
+            .help("Apple's items, VirusTotal, root's details")
+        }
+    }
+
     @ViewBuilder
     private func checkAllButton(_ items: [PersistenceItem]) -> some View {
         if security.isCheckingAll {
-            Button("Stop VirusTotal") { security.cancelVirusTotal() }
+            Button("Stop VirusTotal Lookups") { security.cancelVirusTotal() }
         } else {
             Button {
                 security.checkAllVirusTotal(paths: items.filter { $0.scope != .apple }.compactMap(SecurityController.codePath(of:)))
             } label: {
-                Label("VirusTotal", systemImage: "shield.lefthalf.filled").fixedSize()
+                Text(security.hasAPIKey ? "Check All with VirusTotal" : "Check All with VirusTotal (Needs a Key in Settings)")
             }
             .disabled(!security.hasAPIKey)
             .help(security.hasAPIKey ? "Look up every third-party item (hashes only, 4 per minute)"
@@ -210,13 +218,28 @@ struct PersistenceView: View {
         return notes
     }
 
-    private func summary(_ items: [PersistenceItem]) -> String {
-        guard let report = security.persistence else { return "Scanning…" }
+    private var headline: String {
+        guard security.persistence != nil else { return "What starts by itself" }
+        switch security.persistenceToReview {
+        case 0: return "Nothing here needs a look"
+        case 1: return "1 item is worth a look"
+        case let count: return "\(count) items are worth a look"
+        }
+    }
+
+    private var summary: String {
+        guard let items = security.persistence?.items else { return "Launch agents and daemons, login items, extensions and more." }
         let unsigned = items.compactMap { security.signature(of: SecurityController.codePath(of: $0)) }
             .filter(\.trustLevel.isConcerning).count
-        let noted = items.filter { !$0.notes.isEmpty }.count
-        let scanned = Display.time(report.scannedAt)
-        return "\(items.count) items · \(unsigned) unsigned or ad hoc · \(noted) with notes · scanned at \(scanned)"
+        let count = items.count == 1 ? "1 item starts by itself" : "\(items.count) items start by themselves"
+        return [count, unsigned > 0 ? "\(unsigned) unsigned or ad hoc" : nil,
+                security.includeAppleItems ? nil : "Apple's own are hidden"].compactMap { $0 }.joined(separator: " · ")
+    }
+
+    private var footerFacts: [FooterFact] {
+        guard let report = security.persistence else { return [] }
+        return [FooterFact(security.persistenceThroughHelper || report.ranAsRoot ? "every user, through the helper" : "what your account can read"),
+                FooterFact("scanned at \(Display.time(report.scannedAt))")]
     }
 }
 
@@ -259,7 +282,9 @@ private struct PersistenceRow: View {
                     .truncationMode(.middle)
             }
             Spacer(minLength: 8)
-            StatusPill(item.scope.label, kind: item.scope == .user ? .info : .neutral, showsIcon: false, size: .small)
+            Text(item.scope.label)
+                .font(.callout)
+                .foregroundStyle(.secondary)
                 .frame(width: 64, alignment: .leading)
             SignatureBadge(security: security, path: path).frame(width: 120, alignment: .leading)
             VirusTotalBadge(security: security, path: path).frame(width: 80, alignment: .leading)

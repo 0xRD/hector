@@ -53,8 +53,13 @@ struct StatusBadge: View {
         if let blockReason {
             StatusPill(blockReason.label, kind: .danger, systemImage: "nosign")
         } else if destination.isLive {
-            StatusPill(destination.liveConnections > 1 ? "Live · \(destination.liveConnections)" : "Live",
-                       kind: .ok, systemImage: "circle.fill")
+            // Live is the normal state here: a dot, not a pill, so that "Blocked" stands out.
+            HStack(spacing: 6) {
+                StatusDot(kind: .ok, size: 7)
+                Text(destination.liveConnections > 1 ? "\(destination.liveConnections) live" : "Live").monospacedDigit()
+            }
+            .font(.callout)
+            .accessibilityElement(children: .combine)
         } else {
             Text(destination.lastSeen, format: .relative(presentation: .named))
                 .font(.callout)
