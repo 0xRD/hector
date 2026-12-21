@@ -51,6 +51,7 @@ struct DestinationListView: View {
                         // Click a header to show only that app; click again to show every app.
                         state.appFilter = state.appFilter == group.app.id ? nil : group.app.id
                     }
+                    .canvasSectionHeader(bottom: 3)
                 }
             }
         }
@@ -87,7 +88,8 @@ struct DestinationListView: View {
 
 private enum Column {
     static let port: CGFloat = 86
-    static let location: CGFloat = 170
+    /// Gives way to the destination in a narrow window.
+    static let locationRange: ClosedRange<CGFloat> = 90...170
     static let status: CGFloat = 110
 }
 
@@ -96,9 +98,10 @@ private struct ColumnHeader: View {
         HStack(spacing: 12) {
             Text("Destination").frame(maxWidth: .infinity, alignment: .leading)
             Text("Port").frame(width: Column.port, alignment: .leading)
-            Text("Location").frame(width: Column.location, alignment: .leading)
+            Text("Location").frame(minWidth: Column.locationRange.lowerBound, maxWidth: Column.locationRange.upperBound, alignment: .leading)
             Text("Status").frame(width: Column.status, alignment: .leading)
         }
+        .lineLimit(1)
         .font(.eyebrow)
         .tracking(0.6)
         .textCase(.uppercase)
@@ -179,7 +182,7 @@ struct DestinationRowView: View {
                     CountryBadge(code: destination.country)
                 }
             }
-            .frame(width: Column.location, alignment: .leading)
+            .frame(minWidth: Column.locationRange.lowerBound, maxWidth: Column.locationRange.upperBound, alignment: .leading)
             StatusBadge(destination: destination, blockReason: row.blockReason)
                 .frame(width: Column.status, alignment: .leading)
         }

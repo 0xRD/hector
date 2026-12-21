@@ -22,55 +22,72 @@ struct CaptureDevicesView: View {
     @Environment(PrivacyController.self) private var privacy
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: Spacing.xl) {
-                header
-                if !privacy.isMonitoring {
-                    Banner("Monitoring is paused", message: "Hector is not listening to the cameras and microphones. The log below is kept.",
-                           kind: .neutral, systemImage: "pause.circle") {
-                        Button("Resume") { privacy.startMonitoring() }
+        VStack(spacing: 0) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 0) {
+                    ScreenHeadline(headline, subtitle: subtitle) {
+                        // Keeping watch while monitoring; resting while paused.
+                        HectorMark(gaze: privacy.isMonitoring ? .ahead : .resting, detailed: true)
+                            .frame(width: 30, height: 30)
+                            .help(privacy.isMonitoring ? "Hector is keeping watch" : "Hector is resting: monitoring is paused")
                     }
+                    VStack(alignment: .leading, spacing: Spacing.xl) {
+                        if !privacy.isMonitoring {
+                            Banner("Monitoring is paused", message: "Hector is not listening to the cameras and microphones. The log below is kept.",
+                                   kind: .neutral, systemImage: "pause.circle") {
+                                Button("Resume") { privacy.startMonitoring() }
+                            }
+                        }
+                        InUseNowSection()
+                        CaptureLogSection()
+                        CaptureLimitsNote()
+                    }
+                    .padding(.horizontal, Spacing.xl)
+                    .padding(.top, Spacing.sm)
+                    .padding(.bottom, Spacing.xl)
                 }
-                InUseNowSection()
-                CaptureLogSection()
-                CaptureLimitsNote()
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .padding(Spacing.xl + 4)
-            .frame(maxWidth: .infinity, alignment: .leading)
+            ScreenFooter(command: "hector devices --watch",
+                         facts: privacy.monitoringSince.map { [FooterFact("watching since \(Display.time($0))")] } ?? [])
         }
+        .fillsSplitPane()
         .canvasBackground()
+        .toolbar {
+            ToolbarItemGroup(placement: .primaryAction) {
+                if privacy.isMonitoring {
+                    Button {
+                        privacy.stopMonitoring()
+                    } label: {
+                        Label("Pause", systemImage: "pause.fill")
+                    }
+                    .help("Stop listening to the devices")
+                }
+                Button {
+                    privacy.clearLog()
+                } label: {
+                    Label("Clear Log", systemImage: "trash")
+                }
+                .disabled(privacy.events.isEmpty)
+                .help("Clear the log")
+            }
+        }
         .task { privacy.startMonitoring() }
     }
 
-    private var header: some View {
-        ScreenHeader("Camera & microphone", subtitle: subtitle, systemImage: "web.camera", tint: .hectorInfo) {
-            // Keeping watch while monitoring; resting while paused.
-            HectorMark(gaze: privacy.isMonitoring ? .ahead : .resting, detailed: true)
-                .frame(width: 30, height: 30)
-                .help(privacy.isMonitoring ? "Hector is keeping watch" : "Hector is resting: monitoring is paused")
-            if privacy.isMonitoring {
-                Button {
-                    privacy.stopMonitoring()
-                } label: {
-                    Label("Pause", systemImage: "pause.fill")
-                }
-                .help("Stop listening to the devices")
-            }
-            Button {
-                privacy.clearLog()
-            } label: {
-                Label("Clear Log", systemImage: "trash")
-            }
-            .disabled(privacy.events.isEmpty)
-        }
+    private var headline: String {
+        guard privacy.isMonitoring else { return "Monitoring is paused" }
+        let kinds = Set(privacy.devicesInUse.map(\.kind))
+        if kinds.isEmpty { return "No camera or microphone is in use" }
+        if kinds.count > 1 { return "A camera and a microphone are in use" }
+        return kinds.contains(.camera) ? "A camera is in use" : "A microphone is in use"
     }
 
     private var subtitle: String {
-        guard privacy.isMonitoring, let since = privacy.monitoringSince else { return "Paused" }
+        guard privacy.isMonitoring else { return "Nothing new is logged until you resume" }
         let cameras = privacy.devices.filter { $0.kind == .camera }.count
         let inputs = privacy.devices.filter { $0.kind == .microphone }.count
-        let time = Display.time(since)
-        return "Watching \(cameras) camera\(cameras == 1 ? "" : "s") and \(inputs) audio input\(inputs == 1 ? "" : "s") since \(time)"
+        return "Watching \(cameras) camera\(cameras == 1 ? "" : "s") and \(inputs) audio input\(inputs == 1 ? "" : "s")"
     }
 }
 
@@ -82,14 +99,10 @@ private struct InUseNowSection: View {
     var body: some View {
         let inUse = privacy.devicesInUse
         VStack(alignment: .leading, spacing: Spacing.md) {
-            SectionHeader("In use now", subtitle: inUse.isEmpty ? nil : "\(inUse.count) device\(inUse.count == 1 ? "" : "s") on")
-            Card {
-                if !privacy.isMonitoring {
-                    Text("Not monitoring.").font(.callout).foregroundStyle(.secondary)
-                } else if inUse.isEmpty {
-                    Label("No camera or microphone is in use.", systemImage: "checkmark.circle")
-                        .font(.callout).foregroundStyle(.secondary)
-                } else {
+            // With nothing on, or while paused, the headline says it.
+            if !inUse.isEmpty {
+                SectionHeader("In use now", subtitle: "\(inUse.count) device\(inUse.count == 1 ? "" : "s") on")
+                Card {
                     ForEach(inUse) { device in
                         DeviceRow(device: device, users: users(for: device))
                     }

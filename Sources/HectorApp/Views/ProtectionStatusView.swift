@@ -28,10 +28,6 @@ struct ProtectionStatusFooter: View {
                         .lineLimit(1)
                 }
                 Spacer(minLength: 0)
-                if blocking.pendingChanges > 0 {
-                    StatusPill("\(blocking.pendingChanges)", kind: .warning, systemImage: "clock", size: .small)
-                        .help("Changes waiting to be applied")
-                }
             }
             .padding(10)
             .contentShape(Rectangle())

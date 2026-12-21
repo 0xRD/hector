@@ -55,39 +55,53 @@ struct CheckupView: View {
     @Environment(CheckupController.self) private var checkup
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: Spacing.xl) {
-                header
-                content
+        VStack(spacing: 0) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 0) {
+                    ScreenHeadline(headline, subtitle: subtitle)
+                    content
+                        .padding(.horizontal, Spacing.xl)
+                        .padding(.top, Spacing.sm)
+                        .padding(.bottom, Spacing.xl)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .padding(Spacing.xl + 4)
-            .frame(maxWidth: .infinity, alignment: .leading)
+            ScreenFooter(command: "hector checkup",
+                         facts: checkup.report.map { [FooterFact("checked at \(Display.time($0.checkedAt))")] } ?? [])
         }
+        .fillsSplitPane()
         .canvasBackground()
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                Button {
+                    Task { await checkup.run() }
+                } label: {
+                    Label("Run Again", systemImage: "arrow.clockwise")
+                }
+                .disabled(checkup.isRunning)
+                .keyboardShortcut("r", modifiers: .command)
+                .help("Read every setting again (⌘R). Nothing is changed.")
+            }
+        }
         .task {
             if checkup.report == nil { await checkup.run() }
         }
     }
 
-    private var header: some View {
-        ScreenHeader("Security checkup", subtitle: subtitle, systemImage: "checklist", tint: .hectorInfo) {
-            if checkup.isRunning {
-                ProgressView().controlSize(.small)
-            }
-            Button {
-                Task { await checkup.run() }
-            } label: {
-                Label("Run Again", systemImage: "arrow.clockwise")
-            }
-            .disabled(checkup.isRunning)
-            .help("Read every setting again. Nothing is changed.")
+    private var headline: String {
+        guard let report = checkup.report else { return "Reading this Mac's security settings…" }
+        let review = checkup.toReviewCount
+        let passed = report.passedCount
+        guard review > 0 else {
+            return passed == report.results.count ? "Every setting is where it should be"
+                : "\(passed) settings where they should be"
         }
+        return "\(review == 1 ? "1 setting" : "\(review) settings") to look at, \(passed) where they should be"
     }
 
     private var subtitle: String {
-        guard let report = checkup.report else { return "Reading this Mac's security settings…" }
-        let time: String = Display.time(report.checkedAt)
-        return "\(report.summary) · checked at \(time) · read-only, nothing is changed"
+        let unknown = checkup.report?.count(.unknown) ?? 0
+        return "Read-only: Hector never changes a setting" + (unknown > 0 ? " · \(unknown) could not be read" : "")
     }
 
     @ViewBuilder
@@ -117,7 +131,7 @@ private struct CheckupReportView: View {
         let passing: [CheckResult] = report.results.filter { $0.status == .pass }
 
         VStack(alignment: .leading, spacing: Spacing.xl) {
-            banners(attention: attention, unknown: unknown)
+            banners(unknown: unknown)
             if !attention.isEmpty {
                 section("Needs attention", subtitle: "Each one says what was found and where to change it.", results: attention)
             }
@@ -134,15 +148,12 @@ private struct CheckupReportView: View {
     }
 
     @ViewBuilder
-    private func banners(attention: [CheckResult], unknown: [CheckResult]) -> some View {
+    private func banners(unknown: [CheckResult]) -> some View {
         if checkup.changedCount > 0, let since = checkup.previous?.checkedAt {
             let count = checkup.changedCount
             Banner("\(count) change\(count == 1 ? "" : "s") since the last checkup",
                    message: "Compared with \(Display.dateTime(since)). Each changed check says what it was before.",
                    kind: .info, systemImage: "arrow.left.arrow.right")
-        }
-        if attention.isEmpty && unknown.isEmpty {
-            Banner("All quiet", message: "Every setting checked is where it should be.", kind: .ok)
         }
         if unknown.contains(where: { $0.finding.contains("needs the helper") }) {
             Banner("Some settings need root to be read",
@@ -224,7 +235,14 @@ private struct CheckRow: View {
             }
             Spacer(minLength: Spacing.md)
             VStack(alignment: .trailing, spacing: Spacing.xxs) {
-                StatusPill(result.status.label, kind: result.status.kind, size: .small)
+                if result.status == .pass {
+                    // Most checks pass: said quietly, so the ones to review stand out.
+                    Label(result.status.label, systemImage: "checkmark")
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                } else {
+                    StatusPill(result.status.label, kind: result.status.kind, size: .small)
+                }
                 if let before = checkup.previousStatus(of: result) {
                     Text("was \(before.label)")
                         .font(.caption)

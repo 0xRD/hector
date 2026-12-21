@@ -55,7 +55,7 @@ struct SignatureBadge: View {
     var body: some View {
         switch path.flatMap({ security.signatures[$0] }) {
         case .analyzed(let info)?:
-            StatusPill(info.trustLevel.shortLabel, kind: info.trustLevel.kind, systemImage: info.trustLevel.symbol, size: .small)
+            badge(info.trustLevel)
                 .help(info.signerName.map { "\(info.trustLevel.label) · \($0)" } ?? info.trustLevel.label)
         case .analyzing?:
             ProgressView().controlSize(.mini)
@@ -64,6 +64,22 @@ struct SignatureBadge: View {
                 .help(message)
         case nil:
             Text("–").foregroundStyle(.tertiary)
+        }
+    }
+
+    /// Color only for what deserves a look: most code is signed, and says so quietly.
+    @ViewBuilder
+    private func badge(_ trust: TrustLevel) -> some View {
+        if trust.isConcerning {
+            StatusPill(trust.shortLabel, kind: trust.kind, systemImage: trust.symbol, size: .small)
+        } else {
+            HStack(spacing: 4) {
+                Image(systemName: trust.symbol).imageScale(.small).accessibilityHidden(true)
+                Text(trust.shortLabel)
+            }
+            .font(.callout)
+            .foregroundStyle(.secondary)
+            .lineLimit(1)
         }
     }
 }
@@ -93,8 +109,7 @@ struct VirusTotalBadge: View {
         if let path {
             switch security.virusTotal[path] {
             case .done(let lookup)?:
-                StatusPill(lookup.scoreLabel, kind: lookup.scoreKind,
-                           systemImage: lookup.isKnown ? "shield.lefthalf.filled" : "questionmark.circle", size: .small)
+                score(lookup)
                     .help(lookup.isKnown ? "Engines flagging the file / engines with a verdict" : "VirusTotal has never seen this file")
             case .checking?:
                 ProgressView().controlSize(.mini).help("Hashing and looking up (4 lookups per minute on the free tier)")
@@ -116,6 +131,19 @@ struct VirusTotalBadge: View {
             }
         } else {
             Text("–").foregroundStyle(.tertiary)
+        }
+    }
+}
+
+extension VirusTotalBadge {
+    /// A pill only when an engine flagged the file.
+    @ViewBuilder
+    private func score(_ lookup: VirusTotalLookup) -> some View {
+        switch lookup.scoreKind {
+        case .warning, .danger:
+            StatusPill(lookup.scoreLabel, kind: lookup.scoreKind, systemImage: "shield.lefthalf.filled", size: .small)
+        case .ok, .neutral, .info:
+            Text(lookup.scoreLabel).font(.dataMonoCaption).foregroundStyle(.secondary).lineLimit(1)
         }
     }
 }
