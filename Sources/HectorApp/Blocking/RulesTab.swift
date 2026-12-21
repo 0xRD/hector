@@ -86,7 +86,7 @@ private struct RuleInput: View {
     }
 }
 
-/// One personal rule, on this tab and in the table of what is in force.
+/// One personal rule, on this tab and on Active.
 struct RuleRow<Accessory: View>: View {
     @Environment(BlockingController.self) private var blocking
     let rule: Rule

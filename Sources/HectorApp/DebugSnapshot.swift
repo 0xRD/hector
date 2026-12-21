@@ -15,7 +15,7 @@ import SwiftUI
 ///   apiKeys.
 /// - `HECTOR_DEBUG_SCREEN=NAME` opens a screen: blocklists, persistence, processes, checkup,
 ///   taps or devices.
-/// - `HECTOR_DEBUG_BLOCKLIST_TAB=NAME` opens a tab of Blocklists: inForce, lists, countries or rules.
+/// - `HECTOR_DEBUG_BLOCKLIST_TAB=NAME` opens a tab of Blocklists: active, lists, countries or rules.
 /// - `HECTOR_DEBUG_APP=NAME` narrows Connections, map and list, to the app with that name.
 /// - `HECTOR_DEBUG_PROCESS=PID` selects that process on the Processes screen and shows its details.
 /// - `HECTOR_DEBUG_CLICK=X,Y` clicks the window at that point, in points from its top-left corner,
