@@ -360,7 +360,8 @@ private final class StubTransport: VirusTotalTransport, @unchecked Sendable {
     @Test func transportRefusesRedirectsOffHTTPS() async throws {
         let configuration = URLSessionConfiguration.ephemeral
         configuration.protocolClasses = [RedirectingURLProtocol.self]
-        let transport = URLSessionVirusTotalTransport(configuration: configuration, timeout: 5)
+        // Nothing here waits for a network; a busy CI machine can stall every test for over 5 seconds.
+        let transport = URLSessionVirusTotalTransport(configuration: configuration, timeout: 60)
 
         let insecure = URLRequest(url: URL(string: "https://www.virustotal.com/api/v3/files/insecure")!)
         await #expect(throws: VirusTotalError.redirectRejected) { try await transport.send(insecure) }
