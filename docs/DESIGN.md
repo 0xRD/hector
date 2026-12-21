@@ -319,7 +319,7 @@ In `Sources/HectorApp/Design/Components.swift` and `ScreenChrome.swift`, documen
 | `.motion(animation, value:)` | Animation that respects Reduce Motion. |
 
 Network-specific: `StatusBadge` (destination verdict), `CountryBadge`, `Sparkline`, `AppIcon`,
-`PendingBar`, `ProtectionStatusFooter` (the sidebar verdict: "Blocking on" / "Observe only").
+`BlockRow` (one line of a Blocklists table), `PendingBar`, `ProtectionStatusFooter` (the sidebar verdict: "Blocking on" / "Observe only").
 `BadgeLabelStyle` and `SectionTitle` remain as legacy wrappers.
 
 ### Screen recipe
