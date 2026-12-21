@@ -212,7 +212,7 @@ struct PersistenceView: View {
                                     message: "\(issue)\(missing)", kind: .warning), at: 0)
         } else if !waiting.isEmpty {
             notes.insert(SourceNote(title: "Some places need the helper",
-                                    message: "Not read in full: \(waiting.joined(separator: ", ")). Only root can read them: install the helper from Blocklists.",
+                                    message: "Not read in full: \(waiting.joined(separator: ", ")). Only root can read them: install the helper from Settings.",
                                     kind: .info), at: 0)
         }
         return notes

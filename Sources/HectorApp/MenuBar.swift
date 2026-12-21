@@ -74,7 +74,7 @@ struct MenuBarPanel: View {
     @Environment(BlockingController.self) private var blocking
     @Environment(PrivacyController.self) private var privacy
     @Environment(\.openWindow) private var openWindow
-    @Environment(\.openSettings) private var openSettings
+    @Environment(WindowState.self) private var state
 
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.md) {
@@ -103,8 +103,8 @@ struct MenuBarPanel: View {
                 Button("Open Hector") { showWindow() }
                     .keyboardShortcut(.defaultAction)
                 Button("Settings…") {
-                    NSApp.activate()
-                    openSettings()
+                    state.openSettings()
+                    showWindow()
                 }
                 Spacer()
                 Button("Quit") { NSApp.terminate(nil) }
@@ -117,8 +117,8 @@ struct MenuBarPanel: View {
     private var protection: some View {
         let (title, detail, kind): (String, String, StatusKind) = switch blocking.helper {
         case .checking: ("Checking protection…", "", .neutral)
-        case .notInstalled: ("Observe only", "Install the helper from Blocklists to block", .neutral)
-        case .unreachable: ("Helper not answering", "Open Blocklists to retry", .danger)
+        case .notInstalled: ("Observe only", "Install the helper from Settings to block", .neutral)
+        case .unreachable: ("Helper not answering", "Open Settings → Helper to retry", .danger)
         case .ready:
             if blocking.enforcedSummary == nil {
                 ("Nothing is blocked", "Lists and rules are in Blocklists", .info)

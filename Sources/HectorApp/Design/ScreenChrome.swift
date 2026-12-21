@@ -76,7 +76,8 @@ struct FooterFact: Identifiable {
 ///
 ///     VStack(spacing: 0) { content; ScreenFooter(command: "hector persistence", facts: […]) }
 struct ScreenFooter: View {
-    let command: String
+    /// `nil` where the command-line tool has no equivalent.
+    let command: String?
     var facts: [FooterFact] = []
 
     var body: some View {
@@ -84,7 +85,7 @@ struct ScreenFooter: View {
             PendingChangesBar()
             Divider()
             HStack(spacing: Spacing.lg) {
-                FooterCommand(command: command)
+                if let command { FooterCommand(command: command) }
                 Spacer(minLength: Spacing.sm)
                 ForEach(facts) { fact in
                     FooterFactLabel(fact: fact)

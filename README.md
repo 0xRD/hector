@@ -127,9 +127,9 @@ brew install --cask 0xrd/tap/hector
 
 At the first launch Hector asks whether it may check for new versions; the check is off unless you accept. When on, it looks once a week (or when you choose **Hector → Check for Updates…**) and tells you how to update: `brew upgrade hector`, or the release page for the zip. It never downloads or installs anything by itself. Change it in **Settings → General → Updates**.
 
-To block, install the helper from the Blocklists screen; macOS asks for an administrator password once. Without it, Hector observes your own apps and blocks nothing.
+To block, install the helper from **Settings → Helper**; macOS asks for an administrator password once. Without it, Hector observes your own apps and blocks nothing.
 
-Upgrading the app does not replace the helper, which keeps running with your rules. When the installed helper is older than the app, the bottom of the sidebar says **Update the helper**: click it, then **Update helper…** in Blocklists (administrator password). Rules stay in force during the update.
+Upgrading the app does not replace the helper, which keeps running with your rules. When the installed helper is older than the app, the bottom of the sidebar says **Update the helper**: click it, then **Update Helper…** (administrator password). Rules stay in force during the update.
 
 ## Requirements
 

@@ -11,6 +11,8 @@ enum SidebarItem: Hashable {
     case checkup
     case keyboardTaps
     case captureDevices
+    /// Last in the list, apart from the screens that watch something.
+    case settings
 }
 
 struct SidebarView: View {
@@ -71,6 +73,14 @@ struct SidebarView: View {
             } header: {
                 SidebarSectionHeader("Privacy", isExpanded: expanded("Privacy"))
             }
+            Section {
+                SidebarLabel("Settings", summary: settingsSummary, systemImage: "gearshape", tint: .hectorNeutral) {
+                    if blocking.helperNeedsAttention {
+                        StatusPill("Helper", kind: .warning, size: .small)
+                    }
+                }
+                .tag(SidebarItem.settings)
+            }
         }
         .listStyle(.sidebar)
     }
@@ -109,6 +119,10 @@ struct SidebarView: View {
         guard let report = checkup.report else { return checkup.isRunning ? "Checking…" : "SIP, FileVault, firewall…" }
         let toReview = checkup.toReviewCount
         return "\(report.passedCount) of \(report.results.count) pass" + (toReview > 0 ? " · \(toReview) to review" : "")
+    }
+
+    private var settingsSummary: String {
+        blocking.helperNeedsAttention ? "The helper needs a look" : "General, helper, notifications, API keys"
     }
 
     private var blocklistSummary: String {

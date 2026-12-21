@@ -62,7 +62,14 @@ final class WindowState {
     /// A switched-off tap receives nothing; apps such as DockDoor leave dozens of them.
     var tapsShowSwitchedOff = false
     // Settings
+    var settingsTab = SettingsTab.general
     var apiKeyDraft = ""
+
+    /// Shows a section of the Settings screen, or the last one seen. The window must be open.
+    func openSettings(_ tab: SettingsTab? = nil) {
+        if let tab { settingsTab = tab }
+        sidebarSelection = .settings
+    }
 
     /// Records that the pointer entered or left a row of the destination list.
     ///

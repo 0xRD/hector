@@ -151,7 +151,7 @@ func handle(client: Int32, gate: EnforcerGate, dryRun: Bool) {
             } catch is DecodingError {
                 // Most likely an app newer than this helper.
                 throw HelperError("hectord \(HectorVersion.current) does not understand this request. "
-                                  + "Update the helper from Hector → Blocklists.")
+                                  + "Update the helper from Hector → Settings → Helper.")
             }
             response = try respond(to: request, peer: peer, gate: gate, dryRun: dryRun)
         } catch {

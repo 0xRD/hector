@@ -2,20 +2,104 @@ import AppKit
 import HectorCore
 import SwiftUI
 
-/// The app's Settings window (⌘,).
-struct SettingsView: View {
-    var body: some View {
-        TabView {
-            GeneralSettings()
-                .tabItem { Label("General", systemImage: "gearshape") }
-            NotificationSettings()
-                .tabItem { Label("Notifications", systemImage: "bell") }
-            VirusTotalSettings()
-                .tabItem { Label("VirusTotal", systemImage: "shield.lefthalf.filled") }
-            AboutHector()
-                .tabItem { Label("About", systemImage: "info.circle") }
+/// The sections of the Settings screen.
+enum SettingsTab: String, CaseIterable, Identifiable {
+    case general, helper, notifications, apiKeys
+
+    var id: Self { self }
+
+    var title: String {
+        switch self {
+        case .general: "General"
+        case .helper: "Helper"
+        case .notifications: "Notifications"
+        case .apiKeys: "API keys"
         }
-        .frame(width: 520)
+    }
+}
+
+/// The Settings screen: in the main window like every other screen, opened from the sidebar, the
+/// Hector menu (⌘,) or the menu bar panel.
+struct SettingsView: View {
+    @Environment(BlockingController.self) private var blocking
+    @Environment(SecurityController.self) private var security
+    @Environment(Notifier.self) private var notifier
+    @Environment(WindowState.self) private var state
+
+    var body: some View {
+        @Bindable var state = state
+        VStack(spacing: 0) {
+            ScreenHeadline(title, subtitle: subtitle) {
+                if blocking.isWorking { ProgressView().controlSize(.small) }
+            }
+            Picker("Settings", selection: $state.settingsTab) {
+                ForEach(SettingsTab.allCases) { Text($0.title).tag($0) }
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .fixedSize()
+            .padding(.horizontal, Spacing.xl)
+            .padding(.bottom, Spacing.sm)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            tab
+                // The canvas of the other screens behind the grouped form.
+                .scrollContentBackground(.hidden)
+                .frame(maxWidth: 760)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            ScreenFooter(command: command, facts: [FooterFact("Hector \(HectorVersion.current)")])
+        }
+        .fillsSplitPane()
+        .canvasBackground()
+    }
+
+    @ViewBuilder
+    private var tab: some View {
+        switch state.settingsTab {
+        case .general: GeneralSettings()
+        case .helper: HelperSettings()
+        case .notifications: NotificationSettings()
+        case .apiKeys: VirusTotalSettings()
+        }
+    }
+
+    private var title: String {
+        switch state.settingsTab {
+        case .general:
+            return "How Hector runs on this Mac"
+        case .helper:
+            switch blocking.helper {
+            case .checking: return "Asking the helper…"
+            case .notInstalled: return "The helper is not installed"
+            case .unreachable: return "The helper does not answer"
+            case .ready: return blocking.helperNeedsUpdate ? "The helper needs an update" : "The helper is running"
+            }
+        case .notifications:
+            switch AlertKind.allCases.filter({ notifier.isEnabled($0) }).count {
+            case 0: return "Hector notifies you of nothing"
+            case 1: return "Hector notifies you of 1 thing"
+            case let count: return "Hector notifies you of \(count) things"
+            }
+        case .apiKeys:
+            return security.hasAPIKey ? "Your key is in the Keychain" : "No API key yet"
+        }
+    }
+
+    private var subtitle: String {
+        switch state.settingsTab {
+        case .general: "Startup, updates and the data it keeps"
+        case .helper: "The small root service that blocks, and that reads what only root can see"
+        case .notifications: "Made on this Mac, and sent nowhere else"
+        case .apiKeys: "Optional: Hector works without one"
+        }
+    }
+
+    /// The same thing in a terminal, for the sections that have it.
+    private var command: String? {
+        switch state.settingsTab {
+        case .general: "hector version"
+        case .helper: "hector helper status"
+        case .notifications, .apiKeys: nil
+        }
     }
 }
 
@@ -36,7 +120,7 @@ private struct NotificationSettings: View {
                 Text("Notify me when")
             } footer: {
                 Text("""
-                Notifications are made on this Mac and go nowhere else. They need Hector running, in the window or the menu bar (Settings → General). Clicking one opens the screen it is about.
+                Notifications are made on this Mac and go nowhere else. They need Hector running, in the window or the menu bar (see General). Clicking one opens the screen it is about.
                 """)
                 .font(.caption)
                 .foregroundStyle(.secondary)
@@ -85,7 +169,7 @@ private struct VirusTotalSettings: View {
                         .keyboardShortcut(.defaultAction)
                         .disabled(!APIKeyStore.isValidVirusTotalKey(state.apiKeyDraft))
                     if security.hasAPIKey {
-                        Button("Remove key", role: .destructive) { security.deleteKey() }
+                        Button("Remove Key", role: .destructive) { security.deleteKey() }
                     }
                     Spacer()
                     Link("Get a free key", destination: URL(string: "https://www.virustotal.com/gui/my-apikey")!)
@@ -113,6 +197,8 @@ private struct VirusTotalSettings: View {
         }
         .formStyle(.grouped)
         .onAppear { security.refreshKeyState() }
+        // A key typed but not saved does not stay in memory.
+        .onDisappear { state.apiKeyDraft = "" }
     }
 
     private func save() {
@@ -209,12 +295,13 @@ private struct GeneralSettings: View {
             }
             Section {
                 LabeledContent {
-                    Button("Uninstall Hector…", role: .destructive, action: uninstall)
+                    Button("Uninstall Hector…", role: .destructive) { state.showUninstall = true }
                 } label: {
                     Text("Uninstall")
                     Text("Removes the helper, every rule, the databases, the API key and the app.")
                 }
             }
+            Section { AboutHector() }
         }
         .formStyle(.grouped)
         .onAppear { loginItem.refresh() }
@@ -242,13 +329,6 @@ private struct GeneralSettings: View {
         let url = LegacyMigration.userDataDirectory.appending(path: name)
         guard let bytes = (try? FileManager.default.attributesOfItem(atPath: url.path))?[.size] as? Int64 else { return nil }
         return ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file)
-    }
-
-    /// The confirmation sheet belongs to the main window: close Settings and bring that forward.
-    private func uninstall() {
-        NSApp.keyWindow?.close()
-        NSApp.windows.first { $0.identifier?.rawValue == "main" || $0.title == "Hector" }?.makeKeyAndOrderFront(nil)
-        state.showUninstall = true
     }
 }
 

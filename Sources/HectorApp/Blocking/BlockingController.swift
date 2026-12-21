@@ -71,6 +71,12 @@ final class BlockingController {
     /// The helper should be updated from this app.
     var helperNeedsUpdate: Bool { helperMismatch?.needsHelperUpdate ?? false }
 
+    /// Installed, but silent or too old: something to do in Settings → Helper.
+    var helperNeedsAttention: Bool {
+        if case .unreachable = helper { return true }
+        return helperNeedsUpdate
+    }
+
     /// What pf enforces right now.
     var applied: Blocklist { helperStatus?.blocklist ?? Blocklist() }
 

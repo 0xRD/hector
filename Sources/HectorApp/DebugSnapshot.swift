@@ -11,7 +11,8 @@ import SwiftUI
 /// - `HECTOR_DEBUG_BLOCKLISTS=1` opens the Blocklists screen.
 /// - `HECTOR_DEBUG_COUNTRY=US` filters the map and the list to one country;
 ///   `HECTOR_DEBUG_HOVER_COUNTRY=US` hovers that country's bubble on the world view.
-/// - `HECTOR_DEBUG_SETTINGS=1` opens the Settings window.
+/// - `HECTOR_DEBUG_SETTINGS=TAB` opens a section of Settings: general, helper, notifications or
+///   apiKeys.
 /// - `HECTOR_DEBUG_SCREEN=NAME` opens a screen: blocklists, persistence, processes, checkup,
 ///   taps or devices.
 /// - `HECTOR_DEBUG_BLOCKLIST_TAB=NAME` opens a tab of Blocklists: inForce, lists, countries or rules.
@@ -50,7 +51,7 @@ enum DebugSnapshot {
     static var hoverCountry: String? { environment["HECTOR_DEBUG_HOVER_COUNTRY"] }
     static var appName: String? { environment["HECTOR_DEBUG_APP"] }
     static var processID: Int32? { environment["HECTOR_DEBUG_PROCESS"].flatMap(Int32.init) }
-    static var opensSettings: Bool { environment["HECTOR_DEBUG_SETTINGS"] != nil }
+    static var settingsTab: SettingsTab? { environment["HECTOR_DEBUG_SETTINGS"].map { SettingsTab(rawValue: $0) ?? .general } }
 
     static func scheduleIfRequested() {
         switch environment["HECTOR_APPEARANCE"] {

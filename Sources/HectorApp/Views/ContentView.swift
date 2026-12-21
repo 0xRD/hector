@@ -10,14 +10,11 @@ struct ContentView: View {
     @Environment(SecurityController.self) private var security
     @Environment(PrivacyController.self) private var privacy
     @Environment(UpdateChecker.self) private var updates
-    #if DEBUG
-    @Environment(\.openSettings) private var openSettings
-    #endif
 
     /// The network screens (map and list) as opposed to Blocklists and the security screens.
     private var isNetworkScreen: Bool {
         switch state.sidebarSelection {
-        case .blocklists, .persistence, .processes, .checkup, .keyboardTaps, .captureDevices: false
+        case .blocklists, .persistence, .processes, .checkup, .keyboardTaps, .captureDevices, .settings: false
         default: true
         }
     }
@@ -27,7 +24,7 @@ struct ContentView: View {
     /// Screens with a list to search and a details panel; the others hide both from the toolbar.
     private var hasSearchAndDetails: Bool {
         switch state.sidebarSelection {
-        case .blocklists, .checkup, .captureDevices: false
+        case .blocklists, .checkup, .captureDevices, .settings: false
         default: true
         }
     }
@@ -38,7 +35,7 @@ struct ContentView: View {
         case .persistence: state.showPersistenceDetails.toggle()
         case .processes: state.showProcessDetails.toggle()
         case .keyboardTaps: state.showTapDetails.toggle()
-        case .blocklists, .checkup, .captureDevices: break
+        case .blocklists, .checkup, .captureDevices, .settings: break
         default:
             state.showInspector.toggle()
             state.inspectorClosedFor = state.showInspector ? nil : state.selectedDestination
@@ -71,6 +68,8 @@ struct ContentView: View {
                     .searchable(text: $state.search, placement: .toolbar, prompt: searchPrompt)
             } else if state.sidebarSelection == .captureDevices {
                 CaptureDevicesView()
+            } else if state.sidebarSelection == .settings {
+                SettingsView()
             } else {
                 VStack(spacing: 0) {
                     GeoBanner()
@@ -132,10 +131,6 @@ struct ContentView: View {
                     .keyboardShortcut("i", modifiers: [.command, .option])
                     .help("Show or hide the details panel (⌥⌘I)")
                 }
-                SettingsLink {
-                    Label("Settings", systemImage: "gearshape")
-                }
-                .help("Settings: VirusTotal key, downloaded data, uninstall")
             }
         }
         #if DEBUG
@@ -152,7 +147,7 @@ struct ContentView: View {
                 state.selectedProcess = pid
                 state.showProcessDetails = true
             }
-            if DebugSnapshot.opensSettings { openSettings() }
+            if let tab = DebugSnapshot.settingsTab { state.openSettings(tab) }
             if let country = DebugSnapshot.country {
                 try? await Task.sleep(for: .seconds(4))
                 state.countryFilter = country
@@ -285,10 +280,10 @@ struct ContentView: View {
             facts.append(FooterFact("every process, through the helper"))
         } else if monitor.helperDidNotAnswer {
             facts.append(FooterFact("the helper did not answer: your processes only", kind: .warning,
-                                    help: "System daemons and other users' processes are missing until the helper answers again. Check Blocklists → helper."))
+                                    help: "System daemons and other users' processes are missing until the helper answers again. See Settings → Helper."))
         } else if monitor.unreadableProcessCount > 0 {
             facts.append(FooterFact("\(monitor.unreadableProcessCount) processes of other users hidden", systemImage: "eye.slash",
-                                    help: "System daemons belong to root. Install the helper (Blocklists) to see them."))
+                                    help: "System daemons belong to root. Install the helper (Settings → Helper) to see them."))
         }
         switch monitor.geoStatus {
         case .ready(let ranges): facts.append(FooterFact("GeoIP \(Display.count(ranges)) ranges", help: "DB-IP Lite. Every lookup stays on this Mac."))
