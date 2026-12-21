@@ -35,6 +35,7 @@ struct HectorApp: App {
                 .environment(privacy)
                 .environment(updates)
                 .environment(notifier)
+                .environment(preferences)
                 .modifier(alertWiring)
                 .tint(.hectorOK)
                 // English words in dates and numbers formatted by SwiftUI (see `Display`).
@@ -55,6 +56,7 @@ struct HectorApp: App {
         .windowToolbarStyle(.unified)
         .commands {
             CommandGroup(replacing: .newItem) {}
+            CommandGroup(replacing: .appSettings) { SettingsCommand(state: windowState) }
             CommandGroup(after: .appInfo) {
                 Button("Check for Updates…") { Task { await updates.checkFromMenu() } }
                 Button("Uninstall Hector…") { windowState.showUninstall = true }
@@ -70,6 +72,7 @@ struct HectorApp: App {
                 .environment(monitor)
                 .environment(blocking)
                 .environment(privacy)
+                .environment(windowState)
                 .environment(\.locale, Display.locale)
                 .tint(.hectorTint)
         } label: {
@@ -86,23 +89,29 @@ struct HectorApp: App {
                     await blocking.refresh()
                     #if DEBUG
                     await DebugSnapshot.renderPanelIfRequested(MenuBarPanel()
-                        .environment(monitor).environment(blocking).environment(privacy)
+                        .environment(monitor).environment(blocking).environment(privacy).environment(windowState)
                         .environment(\.locale, Display.locale))
                     #endif
                 }
         }
         .menuBarExtraStyle(.window)
+    }
+}
 
-        Settings {
-            SettingsView()
-                .environment(security)
-                .environment(windowState)
-                .environment(preferences)
-                .environment(updates)
-                .environment(notifier)
-                .tint(.hectorTint)
-                .environment(\.locale, Display.locale)
+/// Hector → Settings… (⌘,): the Settings screen of the main window, opened first when it is closed.
+private struct SettingsCommand: View {
+    let state: WindowState
+    @Environment(\.openWindow) private var openWindow
+
+    var body: some View {
+        Button("Settings…") {
+            state.openSettings()
+            // From the menu bar only, with the window closed: back in the Dock with the window.
+            NSApp.setActivationPolicy(.regular)
+            openWindow(id: "main")
+            NSApp.activate()
         }
+        .keyboardShortcut(",", modifiers: .command)
     }
 }
 

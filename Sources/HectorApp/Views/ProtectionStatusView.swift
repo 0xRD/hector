@@ -2,15 +2,16 @@ import HectorCore
 import SwiftUI
 
 /// The verdict at the bottom of the sidebar: is this Mac protected, or only observed?
-/// Clicking it opens Blocklists, where the helper is managed.
+/// Clicking it opens Blocklists, or the helper's settings when the helper is what needs a look.
 struct ProtectionStatusFooter: View {
     @Environment(BlockingController.self) private var blocking
+    @Environment(WindowState.self) private var state
     @Binding var selection: SidebarItem?
 
     var body: some View {
         let verdict = self.verdict
         Button {
-            selection = .blocklists
+            if opensHelper { state.openSettings(.helper) } else { selection = .blocklists }
         } label: {
             HStack(spacing: 10) {
                 if verdict.kind == .ok {
@@ -37,12 +38,14 @@ struct ProtectionStatusFooter: View {
         .padding(.horizontal, Spacing.md)
         .padding(.top, Spacing.xs)
         .padding(.bottom, Spacing.md)
-        .help("Open Blocklists")
+        .help(opensHelper ? "Open the helper's settings" : "Open Blocklists")
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Protection: \(verdict.title). \(verdict.detail)")
-        .accessibilityHint("Opens Blocklists")
+        .accessibilityHint(opensHelper ? "Opens the helper's settings" : "Opens Blocklists")
         .accessibilityAddTraits(.isButton)
     }
+
+    private var opensHelper: Bool { blocking.helper == .notInstalled || blocking.helperNeedsAttention }
 
     private struct Verdict {
         let title: String
@@ -58,7 +61,7 @@ struct ProtectionStatusFooter: View {
         case .notInstalled:
             return Verdict(title: "Observe only", detail: "Install the helper to block", symbol: "eye", kind: .neutral)
         case .unreachable:
-            return Verdict(title: "Helper not answering", detail: "Open Blocklists to retry", symbol: "exclamationmark.shield", kind: .danger)
+            return Verdict(title: "Helper not answering", detail: "Open its settings to retry", symbol: "exclamationmark.shield", kind: .danger)
         case .ready(let status):
             // Easy to miss otherwise: after an upgrade of the app the old helper keeps running,
             // and only Blocklists said so.

@@ -28,7 +28,7 @@ struct BlocklistView: View {
         VStack(spacing: 0) {
             BlocklistHeadline()
             VStack(alignment: .leading, spacing: Spacing.md) {
-                HelperNotice()
+                HelperNeededBanner()
                 // While changes wait, the footer's bar says what went wrong with them.
                 if blocking.pendingChanges == 0, let error = blocking.lastError {
                     Banner("Hector could not finish that", message: error, kind: .danger)
@@ -93,16 +93,13 @@ struct BlocklistView: View {
     }
 }
 
-/// The verdict of the screen, with the helper's menu.
+/// The verdict of the screen.
 private struct BlocklistHeadline: View {
     @Environment(BlockingController.self) private var blocking
 
     var body: some View {
         ScreenHeadline(title, subtitle: subtitle) {
-            HStack(spacing: Spacing.sm) {
-                if blocking.isWorking { ProgressView().controlSize(.small) }
-                HelperMenu()
-            }
+            if blocking.isWorking { ProgressView().controlSize(.small) }
         }
     }
 

@@ -260,8 +260,8 @@ launch and set as the Dock icon (`AppIconArtwork.render(size:)`).
 
 ### Wordmark: `HectorWordmark`
 
-The mark and "Hector" in New York semibold, slightly tight tracking. For About (Settings, About
-tab), onboarding, and any place where Hector introduces himself.
+The mark and "Hector" in New York semibold, slightly tight tracking. For About (Settings,
+General), onboarding, and any place where Hector introduces himself.
 
 ### Netbite glyph: `NetbiteLogo`
 
@@ -298,7 +298,7 @@ In `Sources/HectorApp/Design/Components.swift` and `ScreenChrome.swift`, documen
 | Component | Spec |
 |---|---|
 | `ScreenHeadline(title, subtitle:) { trailing }` | The top of every screen: the verdict in one `displayTitle` sentence ("2 items are worth a look"), then a quiet line of context. Never repeats the screen's name, which the sidebar and toolbar already show. `trailing` is only for filters of what is right below; actions go in the toolbar. |
-| `ScreenFooter(command:, facts:)` | The bottom of every screen: `PendingChangesBar` when changes wait, then a 28 pt strip with the equivalent `hector` command (one click copies it) and a few `FooterFact`s in gray mono ("scanned at 6:10 AM"). A fact takes a `kind` only when it needs a look. |
+| `ScreenFooter(command:, facts:)` (`command` is `nil` where the CLI has no equivalent) | The bottom of every screen: `PendingChangesBar` when changes wait, then a 28 pt strip with the equivalent `hector` command (one click copies it) and a few `FooterFact`s in gray mono ("scanned at 6:10 AM"). A fact takes a `kind` only when it needs a look. |
 | `PendingChangesBar` | The one place that says changes wait to be applied, with Discard and Apply. Part of `ScreenFooter`; do not add another. |
 | `SectionHeader(title, subtitle:, systemImage:, style:) { trailing }` | `.title`: serif Title 3 with optional symbol and subtitle. `.eyebrow`: uppercase caption for groups in cards and inspectors. Marked as a header for VoiceOver. |
 | `Card(padding:, spacing:, tint:) { … }` | Full-width VStack on `cardSurface`: radius 14, padding 16. `tint` for a selected / blocked state. |

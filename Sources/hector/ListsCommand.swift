@@ -82,7 +82,7 @@ private func showLists(socket: String, json: Bool) throws {
         return
     }
     guard status.hostsLists != nil else {
-        print("The installed helper predates hosts lists: update it from Hector.app (Blocklists → Update helper…).")
+        print("The installed helper predates hosts lists: update it from Hector.app (Settings → Helper).")
         return
     }
     printListStates(status)

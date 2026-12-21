@@ -119,12 +119,12 @@ public enum HelperClient {
         let info = try info(socketPath: socketPath, timeout: min(timeout, 5))
         guard info.supports(request.capability) else {
             return .failure("The installed helper (\(info.version)) is older than this app and cannot do this. "
-                            + "Update it from Blocklists → Update helper.")
+                            + "Update it from Settings → Helper.")
         }
         // An older helper would drop the allowlist silently and block what the user unblocked.
         if case .apply(let blocklist, _) = request, !blocklist.allowedDomains.isEmpty, !info.supportsAllowlist {
             return .failure("The installed helper (\(info.version)) is older than this app and does not know the allowlist. "
-                            + "Update it from Blocklists → Update helper.")
+                            + "Update it from Settings → Helper.")
         }
         return try send(request, socketPath: socketPath, timeout: timeout)
     }

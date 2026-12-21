@@ -11,7 +11,8 @@ import SwiftUI
 /// - `HECTOR_DEBUG_BLOCKLISTS=1` opens the Blocklists screen.
 /// - `HECTOR_DEBUG_COUNTRY=US` filters the map and the list to one country;
 ///   `HECTOR_DEBUG_HOVER_COUNTRY=US` hovers that country's bubble on the world view.
-/// - `HECTOR_DEBUG_SETTINGS=1` opens the Settings window.
+/// - `HECTOR_DEBUG_SETTINGS=TAB` opens a section of Settings: general, helper, notifications or
+///   apiKeys.
 /// - `HECTOR_DEBUG_SCREEN=NAME` opens a screen: blocklists, persistence, processes, checkup,
 ///   taps or devices.
 /// - `HECTOR_DEBUG_BLOCKLIST_TAB=NAME` opens a tab of Blocklists: active, lists, countries or rules.
@@ -22,6 +23,7 @@ import SwiftUI
 /// - `HECTOR_DEBUG_SCROLL=X,Y,LINES` scrolls the wheel that many lines with ⌘ held, at that
 ///   point of the window, just before the snapshot (positive scrolls up: zooms the map in).
 /// - `HECTOR_APPEARANCE=light` or `dark` forces the appearance, whatever the system uses.
+/// - `HECTOR_DEBUG_HELPER=STATE`, with `HECTOR_DEMO=1`, shows the helper as missing, silent or old.
 /// - `HECTOR_DEMO=1` shows fixed sample data instead of this Mac's (see `DemoData`).
 @MainActor
 enum DebugSnapshot {
@@ -50,7 +52,19 @@ enum DebugSnapshot {
     static var hoverCountry: String? { environment["HECTOR_DEBUG_HOVER_COUNTRY"] }
     static var appName: String? { environment["HECTOR_DEBUG_APP"] }
     static var processID: Int32? { environment["HECTOR_DEBUG_PROCESS"].flatMap(Int32.init) }
-    static var opensSettings: Bool { environment["HECTOR_DEBUG_SETTINGS"] != nil }
+    static var settingsTab: SettingsTab? { environment["HECTOR_DEBUG_SETTINGS"].map { SettingsTab(rawValue: $0) ?? .general } }
+
+    static var helperState: BlockingController.HelperState? {
+        switch environment["HECTOR_DEBUG_HELPER"] {
+        case "missing": return .notInstalled
+        case "silent": return .unreachable("The helper did not answer within 10 seconds.")
+        case "old":
+            var status = DemoData.helperStatus
+            status.version = "0.5.0"
+            return .ready(status)
+        default: return nil
+        }
+    }
 
     static func scheduleIfRequested() {
         switch environment["HECTOR_APPEARANCE"] {

@@ -34,7 +34,7 @@ Or download the zip from [Releases](../../releases); see [Install](#install) for
 
 <p align="center"><sub>Every screenshot shows the app's demo mode: documentation IP ranges, <code>example.com</code> hosts and made-up apps.</sub></p>
 
-> **Status: early development (0.4).** Hector was called Netbite up to 0.3; updating replaces the old helper and keeps your blocklist, data and VirusTotal key. See the [roadmap](docs/ROADMAP.md).
+> **Status: early development (0.6).** Hector was called Netbite up to 0.3; updating replaces the old helper and keeps your blocklist, data and VirusTotal key. See the [roadmap](docs/ROADMAP.md).
 
 ## What Hector watches
 
@@ -52,7 +52,7 @@ Netbite is the network module: which app talks to which server, where that serve
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/images/blocklists-dark.png">
-    <img src="docs/images/blocklists-light.png" alt="The Blocklists screen: helper status, a pending change waiting to be applied, and switches to block whole countries">
+    <img src="docs/images/blocklists-light.png" alt="The Blocklists screen: what is blocked now, tabs for lists, countries and your own rules, and a pending change waiting to be applied">
   </picture>
 </p>
 
@@ -60,7 +60,7 @@ Netbite is the network module: which app talks to which server, where that serve
 
 - **Persistence.** Everything set to start by itself: launch agents and daemons, login items and background tasks (through the helper), cron and periodic jobs, system and kernel extensions, configuration profiles, browser extensions. Each with its code signature, and a note on anything odd. What appeared since an earlier scan is labeled "New".
 - **Processes.** What runs right now, as a tree or a flat list sorted by any column (click its header): user, CPU, memory, arguments, signature, connections, and the ports it listens on, marked when other machines can reach them ("Listening" shows only those). Code running from a temporary, Downloads or hidden folder, or deleted after launch, is flagged; downloads show where they came from.
-- **VirusTotal hash lookups.** For one item, all of them, or automatically after each scan if you switch it on, within the free tier (4 per minute, 500 per day), cached for 7 days. Only the SHA-256 leaves your Mac, never the file. The key is yours and stays in your Keychain (Settings, ⌘,).
+- **VirusTotal hash lookups.** For one item, all of them, or automatically after each scan if you switch it on, within the free tier (4 per minute, 500 per day), cached for 7 days. Only the SHA-256 leaves your Mac, never the file. The key is yours and stays in your Keychain (**Settings → API keys**, ⌘,).
 - **Security checkup.** SIP, Gatekeeper, XProtect, third-party kernel extensions, FileVault, the screen lock, the firewall, automatic updates, macOS updates waiting to be installed, Remote Login, Screen Sharing and Remote Management, File Sharing, Remote Apple Events, AirDrop, automatic login, the guest account, Find My Mac, MDM enrollment and Lockdown Mode (information only). Each says what was found and how to fix it, with a button to the right System Settings pane, and what changed since the previous checkup. Read-only, no root, no password.
 
 <table>
@@ -127,9 +127,9 @@ brew install --cask 0xrd/tap/hector
 
 At the first launch Hector asks whether it may check for new versions; the check is off unless you accept. When on, it looks once a week (or when you choose **Hector → Check for Updates…**) and tells you how to update: `brew upgrade hector`, or the release page for the zip. It never downloads or installs anything by itself. Change it in **Settings → General → Updates**.
 
-To block, install the helper from the Blocklists screen; macOS asks for an administrator password once. Without it, Hector observes your own apps and blocks nothing.
+To block, install the helper from **Settings → Helper**; macOS asks for an administrator password once. Without it, Hector observes your own apps and blocks nothing.
 
-Upgrading the app does not replace the helper, which keeps running with your rules. When the installed helper is older than the app, the bottom of the sidebar says **Update the helper**: click it, then **Update helper…** in Blocklists (administrator password). Rules stay in force during the update.
+Upgrading the app does not replace the helper, which keeps running with your rules. When the installed helper is older than the app, the bottom of the sidebar says **Update the helper**: click it, then **Update Helper…** (administrator password). Rules stay in force during the update.
 
 ## Requirements
 

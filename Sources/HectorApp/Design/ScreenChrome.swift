@@ -102,7 +102,8 @@ struct FooterFact: Identifiable {
 ///
 ///     VStack(spacing: 0) { content; ScreenFooter(command: "hector persistence", facts: […]) }
 struct ScreenFooter: View {
-    let command: String
+    /// `nil` where the command-line tool has no equivalent.
+    let command: String?
     var facts: [FooterFact] = []
 
     var body: some View {
@@ -110,7 +111,7 @@ struct ScreenFooter: View {
             PendingChangesBar()
             Divider()
             HStack(spacing: Spacing.lg) {
-                FooterCommand(command: command)
+                if let command { FooterCommand(command: command) }
                 Spacer(minLength: Spacing.sm)
                 // In a narrow window, fewer whole facts rather than several cut ones: the first
                 // ones matter most.
@@ -196,16 +197,25 @@ struct PendingChangesBar: View {
                     Text(count == 1 ? "1 change waiting" : "\(count) changes waiting")
                         .fontWeight(.semibold)
                         .fixedSize()
-                    Text(blocking.lastError ?? "\(blocking.changesSummary). Nothing changes until you apply.")
-                        .foregroundStyle(blocking.lastError == nil ? Color.secondary : Color.hectorDanger)
+                    if let error = blocking.lastError {
+                        Text(error).foregroundStyle(Color.hectorDanger).lineLimit(1).help(error)
+                    } else {
+                        // Whole or not at all: a cut sentence says nothing.
+                        ViewThatFits(in: .horizontal) {
+                            Text("\(blocking.changesSummary). Nothing changes until you apply.")
+                            Text("\(blocking.changesSummary).")
+                            Text("")
+                        }
+                        .foregroundStyle(.secondary)
                         .lineLimit(1)
-                        .help(blocking.lastError ?? "Applying reloads pf (the macOS firewall) and rewrites Hector's part of /etc/hosts.")
+                        .help("\(blocking.changesSummary). Applying reloads pf (the macOS firewall) and rewrites Hector's part of /etc/hosts.")
+                    }
                     Spacer(minLength: Spacing.sm)
                     if blocking.isWorking { ProgressView().controlSize(.small) }
-                    Button("Discard") { blocking.discard() }
-                        .fixedSize()
-                        .disabled(blocking.isWorking)
                     if blocking.isHelperReady {
+                        Button("Discard") { blocking.discard() }
+                            .fixedSize()
+                            .disabled(blocking.isWorking)
                         Button("Apply…") { Task { await blocking.apply() } }
                             .buttonStyle(.borderedProminent)
                             .fixedSize()

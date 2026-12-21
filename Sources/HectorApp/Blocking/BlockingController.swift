@@ -36,7 +36,7 @@ final class BlockingController {
         #if DEBUG
         if DemoData.isEnabled {
             draft = DemoData.draftBlocklist
-            helper = .ready(DemoData.helperStatus)
+            helper = DebugSnapshot.helperState ?? .ready(DemoData.helperStatus)
             return
         }
         #endif
@@ -71,8 +71,23 @@ final class BlockingController {
     /// The helper should be updated from this app.
     var helperNeedsUpdate: Bool { helperMismatch?.needsHelperUpdate ?? false }
 
+    /// Installed, but silent or too old: something to do in Settings → Helper.
+    var helperNeedsAttention: Bool {
+        if case .unreachable = helper { return true }
+        return helperNeedsUpdate
+    }
+
     /// What pf enforces right now.
     var applied: Blocklist { helperStatus?.blocklist ?? Blocklist() }
+
+    /// What the draft is compared with. While the helper is silent, what it enforces is unknown,
+    /// not empty: the draft then counts as unchanged, rather than as a list never applied.
+    var comparedWith: Blocklist {
+        switch helper {
+        case .ready, .notInstalled: applied
+        case .checking, .unreachable: draft
+        }
+    }
 
     /// What is enforced, in a few words: "2 lists · 3 rules", or `nil` when nothing is. Hosts lists
     /// count as much as rules: they are usually most of what is blocked.
@@ -100,12 +115,12 @@ final class BlockingController {
     }
 
     /// What Apply would change, compared with what is applied.
-    var changes: [BlocklistChange] { draft.changes(from: applied) }
+    var changes: [BlocklistChange] { draft.changes(from: comparedWith) }
 
     var pendingChanges: Int { changes.count }
 
     /// What is blocked now or will be once the draft is applied.
-    var blockedEntries: [BlockedEntry] { draft.blockedEntries(applied: applied) }
+    var blockedEntries: [BlockedEntry] { draft.blockedEntries(applied: comparedWith) }
 
     /// pf is on, Hector's rules are loaded, and there is something in them.
     var isEnforcing: Bool {
@@ -114,7 +129,7 @@ final class BlockingController {
     }
 
     func isPending(_ rule: Rule) -> Bool {
-        applied.rules.first { $0.id == rule.id }?.isEnabled != rule.isEnabled
+        comparedWith.rules.first { $0.id == rule.id }?.isEnabled != rule.isEnabled
     }
 
     // MARK: - Helper
@@ -144,7 +159,10 @@ final class BlockingController {
         await perform { .apply(draft, authorization: try HelperAuthorization.externalForm()) }
     }
 
+    /// Back to what the helper enforces. Without its answer there is nothing to go back to, and
+    /// the draft is the only copy of the user's blocklist.
     func discard() {
+        guard isHelperReady else { return }
         draft = applied
     }
 
@@ -154,24 +172,29 @@ final class BlockingController {
     }
 
     func flush() async {
-        await perform { .flush(authorization: try HelperAuthorization.externalForm()) }
-        if lastError == nil { draft = Blocklist() }
+        let sent = await perform { .flush(authorization: try HelperAuthorization.externalForm()) }
+        // Not after a cancelled password dialog: nothing was removed then.
+        if sent, lastError == nil { draft = Blocklist() }
     }
 
     /// Builds the request off the main thread (getting the authorization may show the system
     /// password dialog), then sends it.
-    private func perform(_ makeRequest: @escaping @Sendable () throws -> HelperRequest) async {
-        guard !Self.isDemo else { return }
+    /// `false` when nothing was sent or the helper could not be reached.
+    @discardableResult
+    private func perform(_ makeRequest: @escaping @Sendable () throws -> HelperRequest) async -> Bool {
+        guard !Self.isDemo else { return false }
         isWorking = true
         lastError = nil
         defer { isWorking = false }
         do {
             let response = try await Task.detached { try HelperClient.sendChecked(makeRequest()) }.value
             handle(response)
+            return true
         } catch let error as HelperAuthorization.AuthorizationError where error.status == errAuthorizationCanceled {
-            return
+            return false
         } catch {
             lastError = String(describing: error)
+            return false
         }
     }
 
@@ -294,7 +317,7 @@ final class BlockingController {
 
     /// Whether an entry is in the draft but not applied yet, or the other way round.
     func isAllowPending(_ domain: String) -> Bool {
-        draft.allowedDomains.contains(domain) != applied.allowedDomains.contains(domain)
+        draft.allowedDomains.contains(domain) != comparedWith.allowedDomains.contains(domain)
     }
 
     /// What the helper reports this entry overrode, once applied; `nil` before or with an older helper.
