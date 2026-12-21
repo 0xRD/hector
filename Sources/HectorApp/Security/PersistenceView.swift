@@ -254,11 +254,8 @@ private struct PersistenceRow: View {
             PathIcon(path: item.owningBundlePath ?? path, size: 24)
             VStack(alignment: .leading, spacing: 1) {
                 HStack(spacing: 6) {
-                    Text(item.label).fontWeight(.medium).lineLimit(1)
-                    if security.newPersistenceItems.contains(item.id) {
-                        StatusPill("New", kind: .info, showsIcon: false, size: .small)
-                            .help("Appeared since an earlier scan")
-                    }
+                    // Cut in the middle: labels often start alike (com.example.…).
+                    Text(item.label).fontWeight(.medium).lineLimit(1).truncationMode(.middle)
                     if item.isDisabled == true {
                         Text("Disabled").font(.caption2).foregroundStyle(.secondary)
                     }
@@ -276,11 +273,18 @@ private struct PersistenceRow: View {
                             .help(item.notes.joined(separator: "\n"))
                     }
                 }
-                Text(path ?? item.configurationPath ?? "–")
-                    .font(.system(.caption, design: .monospaced))
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-                    .truncationMode(.middle)
+                HStack(spacing: 6) {
+                    // Beside the path, so it does not take the room of the name.
+                    if security.newPersistenceItems.contains(item.id) {
+                        StatusPill("New", kind: .info, showsIcon: false, size: .small)
+                            .help("Appeared since an earlier scan")
+                    }
+                    Text(path ?? item.configurationPath ?? "–")
+                        .font(.system(.caption, design: .monospaced))
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                }
             }
             // Never wider than its share, so the columns stay aligned whatever the badges.
             .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
