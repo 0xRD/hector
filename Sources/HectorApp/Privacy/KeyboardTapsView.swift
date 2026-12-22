@@ -47,7 +47,19 @@ struct KeyboardTapsView: View {
         @Bindable var state = state
         let taps = TapRow.grouped(visibleTaps)
         VStack(spacing: 0) {
-            ScreenHeadline(headline, subtitle: summary)
+            ScreenHeadline(headline, subtitle: summary) {
+                Toggle("Switched off", isOn: $state.tapsShowSwitchedOff)
+                    .toggleStyle(.checkbox)
+                    .help("Also list taps their app has switched off: they receive nothing")
+                Button {
+                    Task { await refresh() }
+                } label: {
+                    Label("Refresh", systemImage: "arrow.clockwise")
+                }
+                .disabled(privacy.isLoadingTaps)
+                .keyboardShortcut("r", modifiers: .command)
+                .help("Read the list of taps again (⌘R)")
+            }
                 .background(Color.surfaceCanvas)
             content(taps)
             ScreenFooter(command: "hector taps", facts: footerFacts)
@@ -57,24 +69,6 @@ struct KeyboardTapsView: View {
             KeyboardTapDetailView(security: security, tap: selectedTap)
                 .fillsSplitPane()
                 .inspectorColumnWidth(min: 300, ideal: 340, max: 460)
-        }
-        .toolbar {
-            ToolbarItemGroup(placement: .primaryAction) {
-                Button {
-                    Task { await refresh() }
-                } label: {
-                    Label("Refresh", systemImage: "arrow.clockwise")
-                }
-                .disabled(privacy.isLoadingTaps)
-                .keyboardShortcut("r", modifiers: .command)
-                .help("Read the list of taps again (⌘R)")
-                Menu {
-                    Toggle("Switched-Off Taps", isOn: $state.tapsShowSwitchedOff)
-                } label: {
-                    Label("Show", systemImage: "line.3.horizontal.decrease.circle")
-                }
-                .help("Also list taps their app has switched off: they receive nothing")
-            }
         }
         .task {
             if privacy.taps == nil { await refresh() }

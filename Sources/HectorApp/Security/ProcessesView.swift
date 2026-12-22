@@ -54,7 +54,7 @@ struct ProcessesView: View {
         @Bindable var state = state
         let rows = visibleRows
         VStack(spacing: 0) {
-            ScreenHeadline(headline, subtitle: summary)
+            ScreenHeadline(headline, subtitle: summary) { controls(rows) }
                 .background(Color.surfaceCanvas)
             if security.processes == nil {
                 EmptyStateView("Taking attendance…", systemImage: "cpu", message: "Listing every running process.")
@@ -87,57 +87,60 @@ struct ProcessesView: View {
                 .fillsSplitPane()
                 .inspectorColumnWidth(min: 300, ideal: 340, max: 460)
         }
-        .toolbar { actions(rows: rows) }
         .task {
             if security.processes == nil { await security.refreshProcesses() }
         }
     }
 
-    /// Refresh at hand; what the list shows, and VirusTotal, in one menu.
-    @ToolbarContentBuilder
-    private func actions(rows: [ProcessRow]) -> some ToolbarContent {
+    /// What the list shows, then VirusTotal and Refresh.
+    @ViewBuilder
+    private func controls(_ rows: [ProcessRow]) -> some View {
         @Bindable var state = state
-        ToolbarItemGroup(placement: .primaryAction) {
-            Button {
-                Task { await security.refreshProcesses() }
-            } label: {
-                Label("Refresh", systemImage: "arrow.clockwise")
-            }
-            .disabled(security.isLoadingProcesses)
-            .keyboardShortcut("r", modifiers: .command)
-            .help("Read the running processes again (⌘R)")
-            Menu {
-                // Sorting by a column replaces the tree; checking Tree again drops the sort.
-                Toggle("As a Tree", isOn: Binding(get: { state.processesAsTree && state.processesSortOrder.isEmpty },
-                                                  set: { tree in
-                                                      state.processesAsTree = tree
-                                                      if tree { state.processesSortOrder = [] }
-                                                  }))
-                Toggle("Apple's Processes", isOn: $state.processesShowApple)
-                Divider()
-                Toggle("Only Listening on the Network", isOn: $state.processesListeningOnly)
-                Toggle("Only Flagged", isOn: $state.processesFlaggedOnly)
-                Divider()
-                if security.isCheckingAll {
-                    Button("Stop VirusTotal Lookups") { security.cancelVirusTotal() }
-                } else {
-                    Button(security.hasAPIKey ? "Check All with VirusTotal" : "Check All with VirusTotal (Needs a Key in Settings)") {
-                        security.checkAllVirusTotal(paths: rows.compactMap { row in
-                            // Apple's own binaries are not worth the quota.
-                            let path = row.process.executablePath
-                            return security.signature(of: path)?.trustLevel == .apple ? nil : path
-                        })
-                    }
-                    .disabled(!security.hasAPIKey)
-                }
-            } label: {
-                let narrowed = state.processesListeningOnly || state.processesFlaggedOnly
-                Label(narrowed ? "Filtered" : "Show", systemImage: narrowed
-                      ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle")
-            }
-            .help("Tree or flat list; Apple's own processes; only the processes other machines can connect to; "
-                + "only those running from a temporary, Downloads or hidden folder, or deleted code")
+        // Sorting by a column replaces the tree; checking Tree again drops the sort.
+        Toggle("Tree", isOn: Binding(get: { state.processesAsTree && state.processesSortOrder.isEmpty },
+                                     set: { tree in
+                                         state.processesAsTree = tree
+                                         if tree { state.processesSortOrder = [] }
+                                     }))
+            .toggleStyle(.checkbox)
+            .help("Show children under their parent process. Click a column header to sort instead.")
+        Menu {
+            Toggle("Apple's Processes", isOn: $state.processesShowApple)
+            Divider()
+            Toggle("Only Listening on the Network", isOn: $state.processesListeningOnly)
+            Toggle("Only Flagged", isOn: $state.processesFlaggedOnly)
+        } label: {
+            let narrowed = state.processesListeningOnly || state.processesFlaggedOnly
+            Label(narrowed ? "Filtered" : "Show", systemImage: narrowed
+                  ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle")
         }
+        .fixedSize()
+        .help("Apple's own processes (from /System, /usr, /bin and /sbin); only the processes other machines can connect to; "
+            + "only those running from a temporary, Downloads or hidden folder, or deleted code")
+        if security.isCheckingAll {
+            Button("Stop VirusTotal") { security.cancelVirusTotal() }
+        } else {
+            Button {
+                security.checkAllVirusTotal(paths: rows.compactMap { row in
+                    // Apple's own binaries are not worth the quota.
+                    let path = row.process.executablePath
+                    return security.signature(of: path)?.trustLevel == .apple ? nil : path
+                })
+            } label: {
+                Label("VirusTotal", systemImage: "shield.lefthalf.filled")
+            }
+            .disabled(!security.hasAPIKey)
+            .help(security.hasAPIKey ? "Look up every listed non-Apple executable (hashes only, 4 per minute)"
+                                     : "Add your VirusTotal API key in Settings (⌘,) first")
+        }
+        Button {
+            Task { await security.refreshProcesses() }
+        } label: {
+            Label("Refresh", systemImage: "arrow.clockwise")
+        }
+        .disabled(security.isLoadingProcesses)
+        .keyboardShortcut("r", modifiers: .command)
+        .help("Read the running processes again (⌘R)")
     }
 
     private func table(_ rows: [ProcessRow]) -> some View {

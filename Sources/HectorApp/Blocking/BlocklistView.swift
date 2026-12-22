@@ -59,15 +59,6 @@ struct BlocklistView: View {
         .fillsSplitPane()
         .canvasBackground()
         .searchable(text: $state.search, placement: .toolbar, prompt: "Name, address or country")
-        .toolbar {
-            ToolbarItem(placement: .primaryAction) {
-                if blocking.canRefreshLists {
-                    Button("Update Lists") { Task { await blocking.refreshHostsLists() } }
-                        .disabled(blocking.isWorking)
-                        .help("Download the subscribed lists again. macOS may ask for an administrator password.")
-                }
-            }
-        }
         .task {
             #if DEBUG
             if let tab = DebugSnapshot.blocklistTab { state.blocklistTab = tab }
@@ -100,6 +91,15 @@ private struct BlocklistHeadline: View {
     var body: some View {
         ScreenHeadline(title, subtitle: subtitle) {
             if blocking.isWorking { ProgressView().controlSize(.small) }
+            if blocking.canRefreshLists {
+                Button {
+                    Task { await blocking.refreshHostsLists() }
+                } label: {
+                    Label("Update Lists", systemImage: "arrow.clockwise")
+                }
+                .disabled(blocking.isWorking)
+                .help("Download the subscribed lists again. macOS may ask for an administrator password.")
+            }
         }
     }
 

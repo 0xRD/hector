@@ -297,7 +297,7 @@ In `Sources/HectorApp/Design/Components.swift` and `ScreenChrome.swift`, documen
 
 | Component | Spec |
 |---|---|
-| `ScreenHeadline(title, subtitle:) { trailing }` | The top of every screen: the verdict in one `displayTitle` sentence ("2 items are worth a look"), then a quiet line of context. Never repeats the screen's name, which the sidebar and toolbar already show. `trailing` is only for filters of what is right below; actions go in the toolbar. |
+| `ScreenHeadline(title, subtitle:) { trailing }` | The top of every screen: the verdict in one `displayTitle` sentence ("2 items are worth a look"), then a quiet line of context. Never repeats the screen's name, which the sidebar and toolbar already show. `trailing` holds the screen's controls, visible and labeled (filters first, Refresh last, ⌘R); they go under the sentence, on several lines if needed, in a narrow window. Not in the toolbar or behind a "More" menu: the owner wants them in sight. |
 | `ScreenFooter(command:, facts:)` (`command` is `nil` where the CLI has no equivalent) | The bottom of every screen: `PendingChangesBar` when changes wait, then a 28 pt strip with the equivalent `hector` command (one click copies it) and a few `FooterFact`s in gray mono ("scanned at 6:10 AM"). A fact takes a `kind` only when it needs a look. |
 | `PendingChangesBar` | The one place that says changes wait to be applied, with Discard and Apply. Part of `ScreenFooter`; do not add another. |
 | `SectionHeader(title, subtitle:, systemImage:, style:) { trailing }` | `.title`: serif Title 3 with optional symbol and subtitle. `.eyebrow`: uppercase caption for groups in cards and inspectors. Marked as a header for VoiceOver. |
@@ -327,7 +327,7 @@ Network-specific: `StatusBadge` (destination verdict), `CountryBadge`, `Sparklin
 VStack(spacing: 0) {
     ScrollView {
         VStack(alignment: .leading, spacing: 0) {
-            ScreenHeadline("2 settings to look at", subtitle: "…")
+            ScreenHeadline("2 settings to look at", subtitle: "…") { … Refresh … }
             VStack(alignment: .leading, spacing: Spacing.xl) {
                 Banner(…)                 // only when something needs attention
                 SectionHeader("Needs attention", subtitle: "…")
@@ -340,7 +340,6 @@ VStack(spacing: 0) {
 }
 .fillsSplitPane()                         // or a tall ScrollView pushes the footer out of the window
 .canvasBackground()
-.toolbar { … Refresh (⌘R), then one menu for the rest … }
 ```
 
 For table screens: the headline and the footer stay outside the `Table` or `List`, which has

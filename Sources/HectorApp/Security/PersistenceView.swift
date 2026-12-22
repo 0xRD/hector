@@ -45,7 +45,7 @@ struct PersistenceView: View {
         @Bindable var state = state
         let items = visibleItems
         VStack(spacing: 0) {
-            header
+            header(items)
             if security.persistence == nil {
                 EmptyStateView(security.isScanningPersistence ? "Hector is looking around…" : "Not scanned yet",
                                systemImage: "magnifyingglass",
@@ -73,16 +73,15 @@ struct PersistenceView: View {
                 .fillsSplitPane()
                 .inspectorColumnWidth(min: 300, ideal: 340, max: 460)
         }
-        .toolbar { actions(items) }
         .onChange(of: security.includeAppleItems) { Task { await security.scanPersistence() } }
         .task {
             if security.persistence == nil { await security.scanPersistence() }
         }
     }
 
-    private var header: some View {
+    private func header(_ items: [PersistenceItem]) -> some View {
         VStack(alignment: .leading, spacing: Spacing.sm) {
-            ScreenHeadline(headline, subtitle: summary)
+            ScreenHeadline(headline, subtitle: summary) { controls(items) }
             ForEach(sourceNotes, id: \.self) { note in
                 Banner(note.title, message: note.message, kind: note.kind)
                     .padding(.horizontal, Spacing.xl)
@@ -92,47 +91,42 @@ struct PersistenceView: View {
         .background(Color.surfaceCanvas)
     }
 
-    /// Rescan at hand; what is needed now and then in one menu.
-    @ToolbarContentBuilder
-    private func actions(_ items: [PersistenceItem]) -> some ToolbarContent {
+    /// What the list shows, then what is needed now and then, and Rescan.
+    @ViewBuilder
+    private func controls(_ items: [PersistenceItem]) -> some View {
         @Bindable var security = security
-        ToolbarItemGroup(placement: .primaryAction) {
-            Button {
-                Task { await security.scanPersistence() }
-            } label: {
-                Label("Rescan", systemImage: "arrow.clockwise")
-            }
-            .disabled(security.isScanningPersistence)
-            .keyboardShortcut("r", modifiers: .command)
-            .help("Read again what starts by itself (⌘R)")
-            Menu {
-                Toggle("Show Apple's Items", isOn: $security.includeAppleItems)
-                Divider()
-                checkAllButton(items)
-                if security.rootDetailsHidden {
-                    // Asks for an administrator's password; hidden again after five minutes.
-                    Button("Show Root's Details…") { Task { await security.scanPersistence(askingForRootDetails: true) } }
-                        .disabled(security.isScanningPersistence)
-                }
-                if !security.newPersistenceItems.isEmpty {
-                    Button("Mark New Items as Seen") { security.markPersistenceAsSeen() }
-                }
-            } label: {
-                Label("More", systemImage: "ellipsis.circle")
-            }
-            .help("Apple's items, VirusTotal, root's details")
+        Toggle("Apple", isOn: $security.includeAppleItems)
+            .toggleStyle(.checkbox)
+            .help("Show Apple's own launch items and extensions")
+        checkAllButton(items)
+        if security.rootDetailsHidden {
+            Button("Show Root's Details…") { Task { await security.scanPersistence(askingForRootDetails: true) } }
+                .disabled(security.isScanningPersistence)
+                .help("Asks for an administrator's password, then shows what root's cron jobs, login hooks and SSH keys say. They are hidden again after five minutes.")
         }
+        if !security.newPersistenceItems.isEmpty {
+            Button("Mark as Seen") { security.markPersistenceAsSeen() }
+                .help("Removes the “New” label from the items that appeared since an earlier scan")
+        }
+        Button {
+            Task { await security.scanPersistence() }
+        } label: {
+            Label("Rescan", systemImage: "arrow.clockwise")
+        }
+        .disabled(security.isScanningPersistence)
+        .keyboardShortcut("r", modifiers: .command)
+        .help("Read again what starts by itself (⌘R)")
     }
 
     @ViewBuilder
     private func checkAllButton(_ items: [PersistenceItem]) -> some View {
         if security.isCheckingAll {
-            Button("Stop VirusTotal Lookups") { security.cancelVirusTotal() }
+            Button("Stop VirusTotal") { security.cancelVirusTotal() }
         } else {
             Button {
                 security.checkAllVirusTotal(paths: items.filter { $0.scope != .apple }.compactMap(SecurityController.codePath(of:)))
             } label: {
-                Text(security.hasAPIKey ? "Check All with VirusTotal" : "Check All with VirusTotal (Needs a Key in Settings)")
+                Label("VirusTotal", systemImage: "shield.lefthalf.filled")
             }
             .disabled(!security.hasAPIKey)
             .help(security.hasAPIKey ? "Look up every third-party item (hashes only, 4 per minute)"

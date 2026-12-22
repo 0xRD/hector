@@ -58,7 +58,17 @@ struct CheckupView: View {
         VStack(spacing: 0) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
-                    ScreenHeadline(headline, subtitle: subtitle)
+                    ScreenHeadline(headline, subtitle: subtitle) {
+                        if checkup.isRunning { ProgressView().controlSize(.small) }
+                        Button {
+                            Task { await checkup.run() }
+                        } label: {
+                            Label("Run Again", systemImage: "arrow.clockwise")
+                        }
+                        .disabled(checkup.isRunning)
+                        .keyboardShortcut("r", modifiers: .command)
+                        .help("Read every setting again (⌘R). Nothing is changed.")
+                    }
                     content
                         .padding(.horizontal, Spacing.xl)
                         .padding(.top, Spacing.sm)
@@ -71,18 +81,6 @@ struct CheckupView: View {
         }
         .fillsSplitPane()
         .canvasBackground()
-        .toolbar {
-            ToolbarItem(placement: .primaryAction) {
-                Button {
-                    Task { await checkup.run() }
-                } label: {
-                    Label("Run Again", systemImage: "arrow.clockwise")
-                }
-                .disabled(checkup.isRunning)
-                .keyboardShortcut("r", modifiers: .command)
-                .help("Read every setting again (⌘R). Nothing is changed.")
-            }
-        }
         .task {
             if checkup.report == nil { await checkup.run() }
         }
