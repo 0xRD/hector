@@ -30,6 +30,21 @@ struct CaptureDevicesView: View {
                         HectorMark(gaze: privacy.isMonitoring ? .ahead : .resting, detailed: true)
                             .frame(width: 30, height: 30)
                             .help(privacy.isMonitoring ? "Hector is keeping watch" : "Hector is resting: monitoring is paused")
+                        if privacy.isMonitoring {
+                            Button {
+                                privacy.stopMonitoring()
+                            } label: {
+                                Label("Pause", systemImage: "pause.fill")
+                            }
+                            .help("Stop listening to the devices")
+                        }
+                        Button {
+                            privacy.clearLog()
+                        } label: {
+                            Label("Clear Log", systemImage: "trash")
+                        }
+                        .disabled(privacy.events.isEmpty)
+                        .help("Clear the log")
                     }
                     VStack(alignment: .leading, spacing: Spacing.xl) {
                         if !privacy.isMonitoring {
@@ -53,25 +68,6 @@ struct CaptureDevicesView: View {
         }
         .fillsSplitPane()
         .canvasBackground()
-        .toolbar {
-            ToolbarItemGroup(placement: .primaryAction) {
-                if privacy.isMonitoring {
-                    Button {
-                        privacy.stopMonitoring()
-                    } label: {
-                        Label("Pause", systemImage: "pause.fill")
-                    }
-                    .help("Stop listening to the devices")
-                }
-                Button {
-                    privacy.clearLog()
-                } label: {
-                    Label("Clear Log", systemImage: "trash")
-                }
-                .disabled(privacy.events.isEmpty)
-                .help("Clear the log")
-            }
-        }
         .task { privacy.startMonitoring() }
     }
 

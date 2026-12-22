@@ -7,7 +7,7 @@ import SwiftUI
 /// The top of a screen: what Hector found, in one sentence, then a quiet line of context.
 ///
 /// The screen's name is already in the sidebar and the toolbar, so the headline never repeats it.
-/// Actions go in the toolbar; `trailing` is for filters of what is right below.
+/// `trailing` holds the screen's controls, visible and labeled: filters, then actions, Refresh last.
 ///
 ///     ScreenHeadline("2 items are worth a look", subtitle: "9 items start by themselves")
 struct ScreenHeadline<Trailing: View>: View {
@@ -22,16 +22,16 @@ struct ScreenHeadline<Trailing: View>: View {
     }
 
     var body: some View {
-        // Side by side while the sentence keeps to one line; otherwise the filters go under it.
+        // Side by side while the sentence keeps to one line; otherwise the controls go under it.
         ViewThatFits(in: .horizontal) {
             HStack(alignment: .bottom, spacing: Spacing.lg) {
                 sentence
                 Spacer(minLength: 0)
-                trailing
+                ControlRow { trailing }.fixedSize()
             }
             VStack(alignment: .leading, spacing: Spacing.sm) {
                 sentence
-                trailing
+                ControlRow { trailing }
             }
         }
         .padding(.horizontal, Spacing.xl)
@@ -53,6 +53,52 @@ struct ScreenHeadline<Trailing: View>: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
+    }
+}
+
+/// Controls side by side, continued on the next line when the window is too narrow for all of them.
+private struct ControlRow: Layout {
+    private let spacing = Spacing.sm
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let lines = self.lines(of: subviews, width: proposal.width ?? .infinity)
+        return CGSize(width: lines.map(\.width).max() ?? 0,
+                      height: lines.map(\.height).reduce(0, +) + spacing * CGFloat(max(lines.count - 1, 0)))
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        var y = bounds.minY
+        for line in lines(of: subviews, width: bounds.width) {
+            var x = bounds.minX
+            for index in line.indices {
+                let size = subviews[index].sizeThatFits(.unspecified)
+                subviews[index].place(at: CGPoint(x: x, y: y + (line.height - size.height) / 2), proposal: ProposedViewSize(size))
+                x += size.width + spacing
+            }
+            y += line.height + spacing
+        }
+    }
+
+    private struct Line {
+        var indices: [Int] = []
+        var width: CGFloat = 0
+        var height: CGFloat = 0
+    }
+
+    private func lines(of subviews: Subviews, width: CGFloat) -> [Line] {
+        var lines: [Line] = []
+        for index in subviews.indices {
+            let size = subviews[index].sizeThatFits(.unspecified)
+            // Half a point of tolerance: the width comes back rounded to the pixel grid.
+            if let last = lines.last, last.width + spacing + size.width <= width + 0.5 {
+                lines[lines.count - 1].indices.append(index)
+                lines[lines.count - 1].width += spacing + size.width
+                lines[lines.count - 1].height = max(last.height, size.height)
+            } else {
+                lines.append(Line(indices: [index], width: size.width, height: size.height))
+            }
+        }
+        return lines
     }
 }
 
