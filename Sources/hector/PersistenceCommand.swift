@@ -45,6 +45,12 @@ func persistence(_ args: Arguments) throws {
     for source in report.sources {
         for note in source.notes { print("\(source.name): \(PersistenceParsers.displayable(note))") }
     }
+    let refused = report.refusedFolders
+    for folder in refused {
+        print("\(folder.owner): not read, macOS keeps \(PersistenceParsers.displayable(folder.path)) closed. Its extensions are missing above.")
+    }
+    // macOS judges a command-line tool by the app it was started from.
+    if !refused.isEmpty { print(FolderAccess.current.advice(for: "your terminal app")) }
     if !args.flags.contains("--include-apple") {
         print("Apple's own items are hidden; add --include-apple to list them.")
     }

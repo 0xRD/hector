@@ -478,6 +478,47 @@ private final class FakeTools: @unchecked Sendable {
         #expect(item.notes.contains { $0.hasPrefix("no update URL") })
     }
 
+    @Test(.enabled(if: geteuid() != 0, "root reads every folder"))
+    func saysWhichBrowserFoldersAreClosed() throws {
+        let fixture = try Fixture()
+        let support = fixture.home.appending(path: "Library/Application Support")
+        let closed = ["Google/Chrome", "Firefox/Profiles", "Vivaldi/Profile 2/Extensions"].map { support.appending(path: $0) }
+        func setMode(_ mode: Int) throws {
+            for url in closed { try FileManager.default.setAttributes([.posixPermissions: mode], ofItemAtPath: url.path) }
+        }
+        defer {
+            try? setMode(0o700)
+            fixture.remove()
+        }
+        for url in closed { try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true) }
+        for profile in ["Vivaldi/Profile 1", "Vivaldi/Profile 3"] {
+            try fixture.write(Data(#"{"name": "Example", "version": "1.0"}"#.utf8),
+                              to: "\(profile)/Extensions/abcd/1.0_0/manifest.json", under: support)
+        }
+        // A file where a profile could be is not a closed folder.
+        try fixture.write(Data("{}".utf8), to: "Vivaldi/Local State", under: support)
+        try setMode(0)
+
+        let report = fixture.scanner().scan(options: .init(categories: [.browserExtension]))
+        #expect(report.refusedFolders.map(\.owner) == ["Google Chrome", "Vivaldi", "Firefox"])
+        #expect(report.refusedFolders.map(\.path) == [closed[0].path, closed[2].path, closed[1].path])
+        // The profiles around the closed one are still read, and a browser that is not installed is not mentioned.
+        #expect(report.items.map { $0.details["profile"] } == ["Profile 1", "Profile 3"])
+    }
+
+    @Test func asksForOneFolderOnlyWhereMacOSCan() {
+        func access(_ major: Int, _ minor: Int) -> FolderAccess {
+            .on(OperatingSystemVersion(majorVersion: major, minorVersion: minor, patchVersion: 0))
+        }
+        #expect(access(15, 6) == .fullDiskOnly)
+        #expect(access(27, 2) == .fullDiskOnly)
+        #expect(access(27, 3) == .singleFolder)
+        #expect(access(28, 0) == .singleFolder)
+        #expect(FolderAccess.fullDiskOnly.settingsURL == nil)
+        #expect(FolderAccess.singleFolder.settingsURL.map(SettingsPane.isSettingsLink) == true)
+        #expect(FolderAccess.singleFolder.advice(for: "Hector").contains("Files & Folders"))
+    }
+
     @Test func readsFirefoxExtensionsJSON() throws {
         let json = """
         {"schemaVersion": 36, "addons": [

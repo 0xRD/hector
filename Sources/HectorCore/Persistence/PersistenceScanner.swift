@@ -77,6 +77,7 @@ public struct PersistenceScanner: Sendable {
     struct SourceResult: Sendable {
         var items: [PersistenceItem] = []
         var notes: [String] = []
+        var refused: [RefusedFolder] = []
     }
 
     private struct Source: Sendable {
@@ -98,7 +99,8 @@ public struct PersistenceScanner: Sendable {
         for (source, result) in zip(sources, results.all) {
             let kept = result.items.filter { options.wants($0.category) && (options.includeApple || $0.scope != .apple) }
             items += kept
-            statuses.append(PersistenceSourceStatus(name: source.name, itemCount: kept.count, notes: result.notes))
+            statuses.append(PersistenceSourceStatus(name: source.name, itemCount: kept.count, notes: result.notes,
+                                                    refused: result.refused))
         }
         return PersistenceReport(scannedAt: start, duration: Date().timeIntervalSince(start), ranAsRoot: geteuid() == 0,
                                  items: Self.sortedUnique(items), sources: statuses)
@@ -507,28 +509,34 @@ public struct PersistenceScanner: Sendable {
     ]
 
     func chromiumExtensions() -> SourceResult {
-        var items: [PersistenceItem] = []
-        let fileManager = FileManager.default
+        var result = SourceResult()
         for browser in Self.chromiumBrowsers {
+            /// The names in a folder; one macOS keeps closed is reported, and the rest still read.
+            func names(at url: URL) -> [String] {
+                do {
+                    return try RefusedFolder.names(at: url)?.sorted() ?? []
+                } catch {
+                    result.refused.append(RefusedFolder(owner: browser.name, path: url.path))
+                    return []
+                }
+            }
             let base = roots.home("Library/Application Support/\(browser.path)")
-            guard let profiles = try? fileManager.contentsOfDirectory(atPath: base.path) else { continue }
-            for profile in profiles.sorted() {
+            for profile in names(at: base) {
                 let extensions = base.appending(path: "\(profile)/Extensions")
-                guard let ids = try? fileManager.contentsOfDirectory(atPath: extensions.path) else { continue }
-                for id in ids.sorted() where id != "Temp" && !id.hasPrefix(".") {
-                    let versions = (try? fileManager.contentsOfDirectory(atPath: extensions.appending(path: id).path)) ?? []
+                for id in names(at: extensions) where id != "Temp" && !id.hasPrefix(".") {
+                    let versions = names(at: extensions.appending(path: id))
                     // Chrome keeps the previous version until restart; the highest one is current.
                     guard let latest = versions.filter({ !$0.hasPrefix(".") }).max(by: {
                         $0.compare($1, options: .numeric) == .orderedAscending
                     }) else { continue }
                     let folder = extensions.appending(path: "\(id)/\(latest)")
                     if let item = Self.chromiumExtension(at: folder, id: id, browser: browser.name, profile: profile) {
-                        items.append(item)
+                        result.items.append(item)
                     }
                 }
             }
         }
-        return SourceResult(items: items)
+        return result
     }
 
     /// Reads one unpacked extension version folder.
@@ -583,8 +591,13 @@ public struct PersistenceScanner: Sendable {
 
     func firefoxExtensions() -> SourceResult {
         let profiles = roots.home("Library/Application Support/Firefox/Profiles")
-        guard let names = try? FileManager.default.contentsOfDirectory(atPath: profiles.path) else { return SourceResult() }
         var result = SourceResult()
+        let names: [String]
+        do {
+            names = try RefusedFolder.names(at: profiles) ?? []
+        } catch {
+            return SourceResult(refused: [RefusedFolder(owner: "Firefox", path: profiles.path)])
+        }
         for profile in names.sorted() {
             let url = profiles.appending(path: "\(profile)/extensions.json")
             guard let data = try? Data(contentsOf: url) else { continue }

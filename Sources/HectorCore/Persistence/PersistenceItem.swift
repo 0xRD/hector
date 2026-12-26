@@ -145,11 +145,14 @@ public struct PersistenceSourceStatus: Codable, Hashable, Sendable {
     public var itemCount: Int
     /// Why the source was skipped or incomplete, e.g. "needs the helper".
     public var notes: [String]
+    /// Folders macOS did not let Hector open: what they hold is missing from the items.
+    public var refused: [RefusedFolder]
 
-    public init(name: String, itemCount: Int, notes: [String] = []) {
+    public init(name: String, itemCount: Int, notes: [String] = [], refused: [RefusedFolder] = []) {
         self.name = name
         self.itemCount = itemCount
         self.notes = notes
+        self.refused = refused
     }
 }
 
@@ -175,4 +178,7 @@ public struct PersistenceReport: Codable, Sendable {
     public func items(in category: PersistenceItem.Category) -> [PersistenceItem] {
         items.filter { $0.category == category }
     }
+
+    /// Every folder macOS kept from this scan.
+    public var refusedFolders: [RefusedFolder] { sources.flatMap(\.refused) }
 }

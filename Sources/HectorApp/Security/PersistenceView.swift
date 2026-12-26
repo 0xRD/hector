@@ -86,8 +86,9 @@ struct PersistenceView: View {
                 Banner(note.title, message: note.message, kind: note.kind)
                     .padding(.horizontal, Spacing.xl)
             }
+            refusedBanner
         }
-        .padding(.bottom, sourceNotes.isEmpty ? 0 : Spacing.sm)
+        .padding(.bottom, sourceNotes.isEmpty && refusedFolders.isEmpty ? 0 : Spacing.sm)
         .background(Color.surfaceCanvas)
     }
 
@@ -213,9 +214,33 @@ struct PersistenceView: View {
         return notes
     }
 
+    private var refusedFolders: [RefusedFolder] { security.persistence?.refusedFolders ?? [] }
+
+    /// Folders macOS keeps closed, with the narrowest way to open them on this version of macOS.
+    @ViewBuilder
+    private var refusedBanner: some View {
+        let folders = refusedFolders
+        if !folders.isEmpty {
+            let access = FolderAccess.current
+            let owners = folders.map(\.owner).reduce(into: [String]()) { if !$0.contains($1) { $0.append($1) } }
+            let paths = folders.prefix(4).map { ($0.path as NSString).abbreviatingWithTildeInPath }
+            let more = folders.count > paths.count ? "\nand \(folders.count - paths.count) more" : ""
+            Banner("Extensions not read: \(owners.formatted(.list(type: .and).locale(Locale(identifier: "en_US"))))",
+                   message: "macOS keeps these folders closed. \(access.advice(for: "Hector"))\n\(paths.joined(separator: "\n"))\(more)",
+                   kind: .info, systemImage: "folder.badge.questionmark") {
+                if let url = access.settingsURL {
+                    Button("Open Settings…") { NSWorkspace.shared.open(url) }
+                        .help("Opens Privacy & Security → Files & Folders. Rescan afterwards.")
+                }
+            }
+            .padding(.horizontal, Spacing.xl)
+        }
+    }
+
     private var headline: String {
         guard security.persistence != nil else { return "What starts by itself" }
         switch security.persistenceToReview {
+        case 0 where !refusedFolders.isEmpty: return "Nothing needs a look, as far as Hector can see"
         case 0: return "Nothing here needs a look"
         case 1: return "1 item is worth a look"
         case let count: return "\(count) items are worth a look"

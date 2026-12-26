@@ -83,6 +83,8 @@ How it stays safe:
 
 Limits: the red flags are a short list of patterns, not an analysis: a clean result does not mean a clean file, and `nohup` in your own `.zshrc` is flagged too. macOS may refuse the crontab folder even to root (it is protected like Full Disk Access data); the helper then says so and the app falls back to `crontab -l` for your own table. `ZDOTDIR`, `AuthorizedKeysFile` and `AuthorizedKeysCommand` in `sshd_config`, and what the authorization database references are not followed.
 
+Browser folders that macOS keeps from Hector (Chrome, Brave and Edge since macOS 27) are named as not read, never shown as empty. Hector needs no Full Disk Access: from macOS 27.3 you can allow those folders only, in Files & Folders; before, it does not ask.
+
 ## Sandbox
 
 Since 0.4.2, `hectord serve` puts itself in a sandbox (`sandbox_init`, the Sandbox Profile Language, no entitlement needed) before it reads a file or a request. The profile cannot be lifted by the process and is inherited by every child, so it also covers pfctl, sfltool and the download children. `hectord sandbox-profile` prints it. Checked as root on macOS 26.6 (0.4.2): applying a blocklist with hosts lists and reading login items work inside it, with no denial in the system log. Under it, root can only:
