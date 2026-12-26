@@ -49,6 +49,8 @@ final class WindowState {
     var uninstallPhase = UninstallPhase.confirm
     // Security screens
     var selectedPersistenceItem: PersistenceItem.ID?
+    /// Only the items with a warning, those the headline counts.
+    var persistenceToReviewOnly = false
     var selectedProcess: RunningProcess.ID?
     var processesFlaggedOnly = false
     /// Only processes other machines can connect to.

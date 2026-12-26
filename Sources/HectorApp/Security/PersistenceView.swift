@@ -57,6 +57,11 @@ struct PersistenceView: View {
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .canvasBackground()
+            } else if items.isEmpty && state.persistenceToReviewOnly && state.search.isEmpty {
+                EmptyStateView("Nothing needs a look", systemImage: "checkmark.shield",
+                               message: "No item has a warning. Turn off “Worth a Look” to see them all.", tint: .hectorOK)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .canvasBackground()
             } else if items.isEmpty {
                 EmptyStateView("Nothing matches", systemImage: "sparkle.magnifyingglass",
                                message: "No item matches “\(state.search)”.", tint: .hectorNeutral)
@@ -96,6 +101,10 @@ struct PersistenceView: View {
     @ViewBuilder
     private func controls(_ items: [PersistenceItem]) -> some View {
         @Bindable var security = security
+        @Bindable var state = state
+        Toggle("Worth a Look", isOn: $state.persistenceToReviewOnly)
+            .toggleStyle(.checkbox)
+            .help("Show only the items with a warning")
         Toggle("Apple", isOn: $security.includeAppleItems)
             .toggleStyle(.checkbox)
             .help("Show Apple's own launch items and extensions")
@@ -149,7 +158,7 @@ struct PersistenceView: View {
                         .canvasSectionHeader(bottom: 6.5)
                 }
             }
-            if let note = cronCoverageNote(items) {
+            if let note = cronCoverageNote(security.persistence?.items ?? []) {
                 Text(note).font(.caption).foregroundStyle(.secondary)
             }
         }
@@ -167,7 +176,7 @@ struct PersistenceView: View {
     }
 
     private var visibleItems: [PersistenceItem] {
-        let items = security.persistence?.items ?? []
+        let items = (security.persistence?.items ?? []).filter { !state.persistenceToReviewOnly || !$0.notes.isEmpty }
         let query = state.search.trimmingCharacters(in: .whitespaces).lowercased()
         guard !query.isEmpty else { return items }
         return items.filter { item in
@@ -216,25 +225,46 @@ struct PersistenceView: View {
 
     private var refusedFolders: [RefusedFolder] { security.persistence?.refusedFolders ?? [] }
 
-    /// Folders macOS keeps closed, with the narrowest way to open them on this version of macOS.
+    /// Folders macOS keeps closed, with a way to allow each of them and nothing else.
     @ViewBuilder
     private var refusedBanner: some View {
         let folders = refusedFolders
         if !folders.isEmpty {
-            let access = FolderAccess.current
             let owners = folders.map(\.owner).reduce(into: [String]()) { if !$0.contains($1) { $0.append($1) } }
             let paths = folders.prefix(8).map { ($0.path as NSString).abbreviatingWithTildeInPath }
             let more = folders.count > paths.count ? "\nand \(folders.count - paths.count) more" : ""
+            let advice = folders.contains(where: security.stillClosedFolders.contains)
+                ? "Choosing the folder was not enough. \(FolderAccess.current.advice(for: "Hector"))"
+                : "Allow… opens a panel on the folder: confirm there, and Hector can read that folder only. Full Disk Access is not needed."
             Banner("Extensions not read: \(owners.formatted(.list(type: .and).locale(Locale(identifier: "en_US"))))",
-                   message: "macOS keeps these folders closed. \(access.advice(for: "Hector"))\n\(paths.joined(separator: "\n"))\(more)",
+                   message: "macOS keeps these folders closed. \(advice)\n\(paths.joined(separator: "\n"))\(more)",
                    kind: .info, systemImage: "folder.badge.questionmark") {
-                if let url = access.settingsURL {
-                    Button("Open Settings…") { NSWorkspace.shared.open(url) }
-                        .help("Opens Privacy & Security → Files & Folders. Rescan afterwards.")
-                }
+                allowMenu(folders)
             }
             .padding(.horizontal, Spacing.xl)
         }
+    }
+
+    private func allowMenu(_ folders: [RefusedFolder]) -> some View {
+        Menu("Allow…") {
+            ForEach(folders, id: \.self) { folder in
+                let isOnlyOne = folders.filter { $0.owner == folder.owner }.count == 1
+                Button(isOnlyOne ? "\(folder.owner)…" : "\(folder.owner): \((folder.path as NSString).abbreviatingWithTildeInPath)…") {
+                    Task { await security.allowFolders([folder]) }
+                }
+            }
+            if folders.count > 1 {
+                Divider()
+                Button("All, One After the Other…") { Task { await security.allowFolders(folders) } }
+            }
+            if let url = FolderAccess.current.settingsURL {
+                Divider()
+                Button("Open Files & Folders Settings…") { NSWorkspace.shared.open(url) }
+            }
+        }
+        .fixedSize()
+        .disabled(security.isScanningPersistence)
+        .help("Choose which browser's folder Hector may read")
     }
 
     private var headline: String {

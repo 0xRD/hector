@@ -83,7 +83,7 @@ How it stays safe:
 
 Limits: the red flags are a short list of patterns, not an analysis: a clean result does not mean a clean file, and `nohup` in your own `.zshrc` is flagged too. macOS may refuse the crontab folder even to root (it is protected like Full Disk Access data); the helper then says so and the app falls back to `crontab -l` for your own table. `ZDOTDIR`, `AuthorizedKeysFile` and `AuthorizedKeysCommand` in `sshd_config`, and what the authorization database references are not followed.
 
-Browser folders that macOS keeps from Hector (Chrome, Brave and Edge since macOS 27) are named as not read, never shown as empty. Hector needs no Full Disk Access: from macOS 27.3 you can allow those folders only, in Files & Folders; before, it does not ask.
+Browser folders that macOS keeps from Hector (Chrome, Brave and Edge since macOS 27) are named as not read, never shown as empty. Hector needs no Full Disk Access: "Allow…" in Persistence opens a panel on one folder, and choosing it there lets Hector read that folder only (any other choice is turned down). macOS keeps that access after a relaunch and may not list it in Privacy & Security. From macOS 27.3 you can also allow single folders in Files & Folders.
 
 ## Sandbox
 

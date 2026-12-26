@@ -34,6 +34,8 @@ final class SecurityController {
     /// Items that appeared since an earlier scan (this launch or a previous one), until the user
     /// marks them as seen.
     private(set) var newPersistenceItems: Set<PersistenceItem.ID> = []
+    /// Folders the user chose in the panel and that macOS kept closed all the same.
+    private(set) var stillClosedFolders: Set<RefusedFolder> = []
     /// Called with the items that just appeared, after their signatures were read.
     @ObservationIgnored var onNewPersistenceItems: (([PersistenceItem]) -> Void)?
     @ObservationIgnored private let knownPersistenceFile = KnownSetFile(named: "known-persistence")
@@ -161,6 +163,20 @@ final class SecurityController {
         knownPersistenceFile.save(knownPersistence)
         newPersistenceItems.formUnion(fresh)
         return candidates.filter { fresh.contains($0.id) }
+    }
+
+    /// Asks for each folder in turn, until one is cancelled, then reads again.
+    func allowFolders(_ folders: [RefusedFolder]) async {
+        var chosen: [RefusedFolder] = []
+        for (index, folder) in folders.enumerated() {
+            guard FolderPermission.ask(for: folder, step: index + 1, of: folders.count) else { break }
+            chosen.append(folder)
+        }
+        guard !chosen.isEmpty else { return }
+        stillClosedFolders = Set(chosen.filter(\.isClosed))
+        // The persistence watch may have started a scan before the folder was allowed.
+        while isScanningPersistence { try? await Task.sleep(for: .milliseconds(100)) }
+        await scanPersistence()
     }
 
     func markPersistenceAsSeen() {
