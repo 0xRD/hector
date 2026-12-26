@@ -127,7 +127,7 @@ final class SecurityController {
         persistenceHelperIssue = issue
         persistenceThroughHelper = readPrivileged != nil
         rootDetailsHidden = readPrivileged == false
-        let fresh = admitPersistence(report.items, readBackgroundTasks: readBackgroundTasks, readPrivileged: readPrivileged)
+        let fresh = admitPersistence(report, readBackgroundTasks: readBackgroundTasks, readPrivileged: readPrivileged)
         let paths = report.items.filter { !$0.isInert }.compactMap(Self.codePath(of:))
         await analyzeSignatures(of: paths)
         if !fresh.isEmpty { onNewPersistenceItems?(fresh) }
@@ -139,8 +139,8 @@ final class SecurityController {
     /// what is there as known instead of announcing it. Apple's items are left out: the "Apple"
     /// switch would otherwise make them all look new.
     /// `readPrivileged`: `nil` without the helper's report, else whether it had root's text.
-    private func admitPersistence(_ items: [PersistenceItem], readBackgroundTasks: Bool, readPrivileged: Bool?) -> [PersistenceItem] {
-        let candidates = items.filter { $0.scope != .apple && !$0.isInert }
+    private func admitPersistence(_ report: PersistenceReport, readBackgroundTasks: Bool, readPrivileged: Bool?) -> [PersistenceItem] {
+        let candidates = report.items.filter { $0.scope != .apple && !$0.isInert }
         var fresh: Set<PersistenceItem.ID> = []
         for category in PersistenceItem.Category.allCases {
             if (category == .loginItem || category == .backgroundTask) && !readBackgroundTasks { continue }
@@ -149,7 +149,13 @@ final class SecurityController {
             // group of its own, so the first such scan does not announce them all, and a scan
             // without the helper later does not either. Root's entries change name when their
             // text is shown or hidden: one more group, for the same reason.
-            let suffix = PrivilegedPersistence.categories.contains(category) ? readPrivileged.map { $0 ? "+root-text" : "+root" } ?? "" : ""
+            var suffix = PrivilegedPersistence.categories.contains(category) ? readPrivileged.map { $0 ? "+root-text" : "+root" } ?? "" : ""
+            // Likewise for each set of browsers macOS keeps closed: allowing a folder later must
+            // not announce every extension in it.
+            if category == .browserExtension, !report.refusedFolders.isEmpty {
+                knownPersistence.reset(group: category.rawValue)
+                suffix = "-without:" + Set(report.refusedFolders.map(\.owner)).sorted().joined(separator: ",")
+            }
             fresh.formUnion(knownPersistence.admit(ids, group: category.rawValue + suffix))
         }
         knownPersistenceFile.save(knownPersistence)

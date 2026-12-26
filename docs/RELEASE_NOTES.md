@@ -1,4 +1,4 @@
-## What's new in 0.6
+## What's new in 0.6 and 0.6.1
 
 A clearer interface, with the same look.
 

@@ -223,7 +223,7 @@ struct PersistenceView: View {
         if !folders.isEmpty {
             let access = FolderAccess.current
             let owners = folders.map(\.owner).reduce(into: [String]()) { if !$0.contains($1) { $0.append($1) } }
-            let paths = folders.prefix(4).map { ($0.path as NSString).abbreviatingWithTildeInPath }
+            let paths = folders.prefix(8).map { ($0.path as NSString).abbreviatingWithTildeInPath }
             let more = folders.count > paths.count ? "\nand \(folders.count - paths.count) more" : ""
             Banner("Extensions not read: \(owners.formatted(.list(type: .and).locale(Locale(identifier: "en_US"))))",
                    message: "macOS keeps these folders closed. \(access.advice(for: "Hector"))\n\(paths.joined(separator: "\n"))\(more)",
