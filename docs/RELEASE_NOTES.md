@@ -1,4 +1,4 @@
-## What's new in 0.6 and 0.6.1
+## What's new in 0.6, 0.6.1 and 0.6.2
 
 A clearer interface, with the same look.
 
@@ -10,6 +10,7 @@ A clearer interface, with the same look.
 - **Fix:** the toolbar said "Blocking on" as soon as the helper answered, even when nothing was blocked.
 - The window is at least 1000 points wide (it was 900), so that the details panel fits.
 
+- **0.6.2:** when macOS keeps a browser's folder closed, "Allow…" opens a panel on that folder: confirm there, and Hector can read it, without a trip to System Settings. Persistence can show only the items worth a look, says why when the pointer is on a warning, and tells a missing program from one behind a broken link or in a folder it may not read.
 - **0.6.1:** Persistence says when macOS keeps a browser's folder closed. Since macOS 27, Chrome, Brave and Edge folders are protected, and Hector showed no extension for them, as if there were none. It now names the folders it could not read and, from macOS 27.3, opens the Files & Folders settings, where you can allow those folders only. Hector does not need Full Disk Access. The same goes for `hector persistence`.
 
 The sidebar asks you to update the helper after installing. It works the same as the one in 0.5.3, so nothing stops working until you do.

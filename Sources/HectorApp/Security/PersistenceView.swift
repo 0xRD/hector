@@ -317,9 +317,7 @@ private struct PersistenceRow: View {
                             .help(verdict.text)
                     }
                     if !item.notes.isEmpty {
-                        Image(systemName: "exclamationmark.triangle.fill")
-                            .foregroundStyle(Color.hectorWarning)
-                            .help(item.notes.joined(separator: "\n"))
+                        WarningMark(item.notes, id: "persistence-warning:\(item.id)")
                     }
                 }
                 HStack(spacing: 6) {
