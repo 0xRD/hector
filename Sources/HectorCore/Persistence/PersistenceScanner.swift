@@ -526,6 +526,9 @@ public struct PersistenceScanner: Sendable {
         ("Arc", "Arc/User Data"),
     ]
 
+    /// Every browser whose extensions are listed, as named in `details["browser"]`.
+    static let browserNames = chromiumBrowsers.map(\.name) + ["Firefox", "Safari"]
+
     func chromiumExtensions() -> SourceResult {
         var result = SourceResult()
         for browser in Self.chromiumBrowsers {

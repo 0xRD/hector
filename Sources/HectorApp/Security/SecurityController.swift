@@ -146,19 +146,17 @@ final class SecurityController {
         var fresh: Set<PersistenceItem.ID> = []
         for category in PersistenceItem.Category.allCases {
             if (category == .loginItem || category == .backgroundTask) && !readBackgroundTasks { continue }
-            let ids = candidates.filter { $0.category == category }.map(\.id)
+            let items = candidates.filter { $0.category == category }
+            if category == .browserExtension {
+                fresh.formUnion(knownPersistence.admitBrowserExtensions(items, report: report))
+                continue
+            }
             // With the helper these categories also hold root's and other users' entries: a
             // group of its own, so the first such scan does not announce them all, and a scan
             // without the helper later does not either. Root's entries change name when their
             // text is shown or hidden: one more group, for the same reason.
-            var suffix = PrivilegedPersistence.categories.contains(category) ? readPrivileged.map { $0 ? "+root-text" : "+root" } ?? "" : ""
-            // Likewise for each set of browsers macOS keeps closed: allowing a folder later must
-            // not announce every extension in it.
-            if category == .browserExtension, !report.refusedFolders.isEmpty {
-                knownPersistence.reset(group: category.rawValue)
-                suffix = "-without:" + Set(report.refusedFolders.map(\.owner)).sorted().joined(separator: ",")
-            }
-            fresh.formUnion(knownPersistence.admit(ids, group: category.rawValue + suffix))
+            let suffix = PrivilegedPersistence.categories.contains(category) ? readPrivileged.map { $0 ? "+root-text" : "+root" } ?? "" : ""
+            fresh.formUnion(knownPersistence.admit(items.map(\.id), group: category.rawValue + suffix))
         }
         knownPersistenceFile.save(knownPersistence)
         newPersistenceItems.formUnion(fresh)
