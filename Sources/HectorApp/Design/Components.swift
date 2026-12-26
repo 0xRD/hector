@@ -537,11 +537,19 @@ struct WarningMark: View {
                         Text(reason).font(.callout).fixedSize(horizontal: false, vertical: true)
                     }
                 }
-                .frame(maxWidth: 320, alignment: .leading)
+                .frame(width: bubbleWidth, alignment: .leading)
                 .padding(Spacing.md)
             }
             .padding(-4)
             .accessibilityLabel("Warning: \(reasons.joined(separator: "; "))")
+    }
+
+    /// As wide as the longest reason, up to 320 points. An exact width, not a maximum: a popover
+    /// sizes itself as if the text were very narrow otherwise, and grows as tall as the screen.
+    private var bubbleWidth: CGFloat {
+        let font = NSFont.preferredFont(forTextStyle: .callout)
+        let widest = reasons.map { ($0 as NSString).size(withAttributes: [.font: font]).width }.max() ?? 0
+        return min(widest.rounded(.up) + 2, 320)
     }
 }
 
