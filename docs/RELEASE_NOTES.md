@@ -1,4 +1,4 @@
-## What's new in 0.6 and 0.6.1
+## What's new in 0.6, 0.6.1 and 0.6.2
 
 A clearer interface, with the same look.
 
@@ -11,6 +11,7 @@ A clearer interface, with the same look.
 - The window is at least 1000 points wide (it was 900), so that the details panel fits.
 
 - **0.6.1:** Persistence says when macOS keeps a browser's folder closed. Since macOS 27, Chrome, Brave and Edge folders are protected, and Hector showed no extension for them, as if there were none. It now names the folders it could not read and, from macOS 27.3, opens the Files & Folders settings, where you can allow those folders only. Hector does not need Full Disk Access. The same goes for `hector persistence`.
+- **0.6.2:** allowing one browser's folder no longer hides a new extension in another. Hector now remembers extensions browser by browser: before, a change in which folders macOS keeps closed made it take every extension as already seen. A folder closed and opened again shows as "New" what was added in between. The first time Hector reads a browser, what is there is still taken as known.
 
 The sidebar asks you to update the helper after installing. It works the same as the one in 0.5.3, so nothing stops working until you do.
 
