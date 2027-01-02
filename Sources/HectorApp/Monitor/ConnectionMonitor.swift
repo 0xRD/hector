@@ -23,6 +23,31 @@ final class ConnectionMonitor {
         case failed(String)
     }
 
+    /// The DB-IP files the app keeps for itself. The helper has its own copy of the countries.
+    enum Database: CaseIterable {
+        case countries, networkNames
+
+        var title: String {
+            switch self {
+            case .countries: "Countries"
+            case .networkNames: "Network names"
+            }
+        }
+
+        var url: URL {
+            switch self {
+            case .countries: GeoIPUpdater.defaultDatabaseURL
+            case .networkNames: ASNUpdater.defaultDatabaseURL
+            }
+        }
+    }
+
+    enum DatabaseUpdate: Equatable {
+        case idle
+        case updating
+        case failed(String)
+    }
+
     static let historyLength = 60
     /// Destinations idle for longer than this leave the list.
     static let retention: TimeInterval = 30 * 60
@@ -32,6 +57,17 @@ final class ConnectionMonitor {
     private(set) var lastUpdate: Date?
     private(set) var geoStatus: GeoStatus = .loading
     private(set) var networkNamesStatus: NetworkNamesStatus = .loading
+    /// When each database on this Mac was downloaded; one that never was is absent.
+    private(set) var databaseDates: [Database: Date] = [:]
+    /// A database is over a month old. Worked out from its file's date: nothing is contacted.
+    private(set) var databasesAreOld = false
+    private(set) var databaseUpdate: DatabaseUpdate = .idle
+    /// The share downloaded of each database being updated, from 0 to 1.
+    private var databaseShares: [Database: Double] = [:]
+    /// Of all the databases being updated; 1 while they are checked and loaded.
+    var databaseProgress: Double {
+        databaseShares.isEmpty ? 0 : databaseShares.values.reduce(0, +) / Double(databaseShares.count)
+    }
     /// Snapshots come from the root helper, so system daemons are included.
     private(set) var seesAllProcesses = false
     /// The helper is installed but did not answer the last snapshot in time: only the user's own
@@ -62,6 +98,7 @@ final class ConnectionMonitor {
     /// Called after each snapshot with the apps that have connections, for the "new app"
     /// notification.
     @ObservationIgnored var onAppsWithConnections: (([AppGroup]) -> Void)?
+    @ObservationIgnored private var databasesCheckedAt = ContinuousClock.now
     @ObservationIgnored private var lastSnapshotAt = ContinuousClock.now - .seconds(3600)
 
     /// Where lines on the map start: the country the Mac is set to. No network lookup involved.
@@ -101,6 +138,8 @@ final class ConnectionMonitor {
             Task { [weak self] in await self?.loadNetworkNames() }
             while !Task.isCancelled {
                 guard let self else { return }
+                // Hector may stay open for weeks: a database can grow old meanwhile.
+                if ContinuousClock.now - self.databasesCheckedAt >= .seconds(3600) { self.checkDatabaseDates() }
                 // Wakes every second but takes a snapshot only when one is due: a window that
                 // comes back into view is up to date within a second.
                 if !self.isPaused, ContinuousClock.now - self.lastSnapshotAt >= self.demand.interval - .milliseconds(100) {
@@ -131,7 +170,65 @@ final class ConnectionMonitor {
 
     // MARK: - GeoIP
 
+    /// Reads the dates of the databases again, to say when they should be replaced.
+    func checkDatabaseDates(now: Date = Date()) {
+        #if DEBUG
+        if DemoData.isEnabled { return }
+        #endif
+        databasesCheckedAt = .now
+        var dates: [Database: Date] = [:]
+        for database in Database.allCases {
+            dates[database] = (try? FileManager.default.attributesOfItem(atPath: database.url.path))?[.modificationDate] as? Date
+        }
+        let old = dates.values.contains { GeoIPUpdater.isDue(downloadedAt: $0, attemptedAt: nil, now: now) }
+        if databaseDates != dates { databaseDates = dates }
+        if databasesAreOld != old { databasesAreOld = old }
+    }
+
+    /// Downloads again the databases already on this Mac, when the user asks. The ones in use
+    /// stay until their replacement is installed, and after a failure.
+    func updateDatabases() async {
+        guard databaseUpdate != .updating else { return }
+        #if DEBUG
+        if DemoData.isEnabled { return }
+        #endif
+        checkDatabaseDates()
+        databaseUpdate = .updating
+        databaseShares = databaseDates.mapValues { _ in 0 }
+        // Side by side: one that fails does not keep the other from being replaced.
+        async let countries = databaseDates[.countries] == nil ? nil : update(.countries)
+        async let networkNames = databaseDates[.networkNames] == nil ? nil : update(.networkNames)
+        let problems = await [countries, networkNames].compactMap { $0 }
+        databaseUpdate = problems.isEmpty ? .idle : .failed(problems.joined(separator: "\n"))
+        databaseShares = [:]
+    }
+
+    /// Replaces one database, then loads it. Returns what went wrong, `nil` when nothing did.
+    private func update(_ database: Database) async -> String? {
+        let progress: @Sendable (Double) -> Void = { [weak self] share in
+            Task { @MainActor in
+                // Reports may arrive out of order.
+                guard let self, let known = self.databaseShares[database], share > known else { return }
+                self.databaseShares[database] = share
+            }
+        }
+        do {
+            switch database {
+            case .countries:
+                try await GeoIPUpdater.update(progress: progress)
+                await loadGeo()
+            case .networkNames:
+                try await ASNUpdater.update(progress: progress)
+                await loadNetworkNames()
+            }
+            return nil
+        } catch {
+            return "\(database.title): \(error is URLError ? error.localizedDescription : String(describing: error))"
+        }
+    }
+
     func loadGeo() async {
+        checkDatabaseDates()
         let url = GeoIPUpdater.defaultDatabaseURL
         guard FileManager.default.fileExists(atPath: url.path) else {
             geoStatus = .missing
@@ -170,6 +267,7 @@ final class ConnectionMonitor {
 
     /// Loads the DB-IP ASN database if the user downloaded it. It is never downloaded on its own.
     func loadNetworkNames() async {
+        checkDatabaseDates()
         let url = ASNUpdater.defaultDatabaseURL
         guard FileManager.default.fileExists(atPath: url.path) else {
             networkNamesStatus = .missing
@@ -316,6 +414,7 @@ extension ConnectionMonitor {
         apps = Dictionary(uniqueKeysWithValues: DemoData.connections().map { ($0.id, $0) })
         geoStatus = .ready(ranges: 618_402)
         networkNamesStatus = .ready(networks: 512_740)
+        databaseDates = [.countries: DemoData.now.addingTimeInterval(-12 * 86_400), .networkNames: DemoData.now.addingTimeInterval(-12 * 86_400)]
         seesAllProcesses = true
         lastUpdate = DemoData.now
     }

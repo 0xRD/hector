@@ -227,8 +227,50 @@ private struct GeneralSettings: View {
     @Environment(WindowState.self) private var state
     @Environment(AppPreferences.self) private var preferences
     @Environment(UpdateChecker.self) private var updates
+    @Environment(ConnectionMonitor.self) private var monitor
 
     var body: some View {
+        VStack(spacing: 0) {
+            databaseNotice
+                .padding(.horizontal, Spacing.xl)
+                .padding(.top, Spacing.xs)
+            form
+        }
+        .onAppear { monitor.checkDatabaseDates() }
+    }
+
+    /// Like the helper's: shown only when there is something to do.
+    @ViewBuilder
+    private var databaseNotice: some View {
+        if monitor.databaseUpdate == .updating {
+            let progress = monitor.databaseProgress
+            Banner(progress < 1 ? "Downloading the databases…" : "Checking the databases…",
+                   kind: .info, systemImage: "arrow.down.circle") {
+                HStack(spacing: Spacing.sm) {
+                    ProgressView(value: progress).frame(width: 160)
+                    Text("\(Int(progress * 100))%").font(.callout).monospacedDigit().foregroundStyle(.secondary)
+                        .frame(width: 40, alignment: .trailing)
+                }
+            }
+        } else if case .failed(let message) = monitor.databaseUpdate {
+            Banner("The databases were not updated", message: "\(message)\nWhat could not be replaced stays in use.", kind: .warning) {
+                Button("Try Again") { Task { await monitor.updateDatabases() } }
+            }
+        } else if monitor.databasesAreOld {
+            Banner("Update the databases",
+                   message: "The countries or network names on this Mac are over a month old. DB-IP publishes new ones every month.",
+                   kind: .warning, systemImage: "arrow.triangle.2.circlepath") {
+                updateButton
+            }
+        }
+    }
+
+    private var updateButton: some View {
+        Button("Update Now") { Task { await monitor.updateDatabases() } }
+            .disabled(monitor.databaseDates.isEmpty)
+    }
+
+    private var form: some View {
         Form {
             Section {
                 Toggle(isOn: Binding(get: { loginItem.isEnabled }, set: { loginItem.setEnabled($0) })) {
@@ -285,13 +327,16 @@ private struct GeneralSettings: View {
                     .settingsNote()
             }
             Section {
-                ForEach(Self.dataFiles, id: \.name) { file in
-                    LabeledContent(file.label) {
-                        Text(Self.size(of: file.name) ?? "Not downloaded").foregroundStyle(.secondary).monospacedDigit()
+                ForEach(ConnectionMonitor.Database.allCases, id: \.self) { database in
+                    LabeledContent(database.title) {
+                        Text(monitor.databaseDates[database].map { Display.dateTime($0) } ?? "Not downloaded")
+                            .foregroundStyle(.secondary)
                     }
                 }
                 HStack {
                     Spacer()
+                    // The notice above has the button when they are old.
+                    if !monitor.databasesAreOld && monitor.databaseUpdate == .idle { updateButton }
                     Button("Show in Finder") {
                         NSWorkspace.shared.activateFileViewerSelecting([LegacyMigration.userDataDirectory])
                     }
@@ -300,7 +345,7 @@ private struct GeneralSettings: View {
             } header: {
                 Text("Data on this Mac")
             } footer: {
-                Text("DB-IP Lite databases (CC BY 4.0), downloaded when you ask and updated monthly. Every lookup stays on this Mac.")
+                Text("DB-IP Lite databases (CC BY 4.0), published monthly. Hector says when yours are over 30 days old, and downloads them only when you ask. Every lookup stays on this Mac.")
                     .settingsNote()
             }
             Section {
@@ -330,16 +375,6 @@ private struct GeneralSettings: View {
         }
     }
 
-    private static let dataFiles = [
-        (label: "Countries", name: "dbip-country-lite.csv"),
-        (label: "Network names", name: "dbip-asn-lite.csv"),
-    ]
-
-    private static func size(of name: String) -> String? {
-        let url = LegacyMigration.userDataDirectory.appending(path: name)
-        guard let bytes = (try? FileManager.default.attributesOfItem(atPath: url.path))?[.size] as? Int64 else { return nil }
-        return ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file)
-    }
 }
 
 /// Who Hector is, in a few lines: the wordmark, what it does and the version.

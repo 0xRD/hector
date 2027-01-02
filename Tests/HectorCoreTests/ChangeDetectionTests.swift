@@ -165,6 +165,22 @@ import Testing
 }
 
 @Suite struct CountryRefreshTests {
+    @Test func theStatusCarriesTheDateAndAHelperWithoutItIsOutdated() throws {
+        let date = Date(timeIntervalSince1970: 1_790_000_000)
+        func status(_ date: Date?) -> HelperStatus {
+            HelperStatus(version: HectorVersion.current, pfEnabled: true, anchorLoaded: true, appliedAt: nil, blocklist: nil,
+                         blockTableCount: 0, geoTableCount: 0, hostsDomainCount: 0, warnings: [], countriesDownloadedAt: date)
+        }
+        // Without the date the field is absent, which is also what an older helper sends.
+        for sent in [status(date), status(nil)] {
+            #expect(try JSONDecoder.hector.decode(HelperStatus.self, from: JSONEncoder.hectorWire.encode(sent)) == sent)
+        }
+        var helper = HelperInfo.current
+        #expect(!helper.isOutdated)
+        helper.capabilities.removeAll { $0 == HelperCapability.countriesDate.rawValue }
+        #expect(helper.isOutdated)
+    }
+
     @Test func replacesAnOldDatabaseWithoutInsisting() {
         let now = Date(timeIntervalSince1970: 1_800_000_000)
         func due(days: Double?, attemptedHoursAgo hours: Double? = nil) -> Bool {

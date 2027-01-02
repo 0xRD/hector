@@ -400,6 +400,7 @@ func helper(_ args: Arguments) throws {
         pf <\(PFAnchor.blockTable)>: \(status.blockTableCount) networks · <\(PFAnchor.geoTable)>: \(status.geoTableCount) networks · /etc/hosts: \(hosts)
         Blocked countries: \(status.blocklist.map { $0.blockedCountries.sorted().joined(separator: ", ") }.flatMap { $0.isEmpty ? nil : $0 } ?? "none")
         """)
+        if let downloaded = status.countriesDownloadedAt { print("Country database: downloaded \(Display.dateTime(downloaded))") }
         if let listDomains = status.listDomainCount {
             let subscribed = status.blocklist?.hostsLists.sorted() ?? []
             print("Hosts lists: \(subscribed.isEmpty ? "none" : subscribed.joined(separator: ", ")) · \(Display.count(listDomains)) domains (`hector lists` for details)")

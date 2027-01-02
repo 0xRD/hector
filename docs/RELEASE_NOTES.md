@@ -17,7 +17,9 @@ A clearer interface, with the same look.
   - **Persistence says "Changed"** when a launch agent, daemon, login item or background task you already had runs another program, with other arguments, or is signed by someone else. The notification for new items covers it too. What is there at the first scan is taken as known.
   - A program replaced while Hector runs has its signature read again; the previous one stayed until Hector was restarted.
   - An item that only calls itself `com.apple.…` no longer hides among Apple's: login items, background tasks, Safari and system extensions must be part of macOS or signed by Apple. Some may show up as "New" once. Helpers inside an app are now found, so their signature shows.
-  - The helper replaces its country database every 30 days while a country is blocked; it used to keep the first one forever.
+  - The helper replaces its country database every 30 days while a country is blocked; it used to keep the first one forever. Settings → Helper shows its date.
+  - **Hector says when its own databases are old.** The countries and network names of the map were never renewed either. After 30 days a "Data" label appears beside Settings, and "Update Now" downloads both, with a progress bar. Nothing is downloaded until you click.
+  - **The labels in the sidebar can be clicked:** the one of Persistence or Processes shows only what needs a look, "Helper" opens its settings, and "pending" shows the changes that wait.
 
 The sidebar asks you to update the helper after installing. Do it if you block anything: the fixes for `/etc/hosts` and the country database are in the helper.
 

@@ -39,7 +39,9 @@ struct SidebarView: View {
                     .tag(SidebarItem.allApps)
                 SidebarLabel("Blocklists", summary: blocklistSummary, systemImage: "nosign", tint: .hectorDanger) {
                     if blocking.pendingChanges > 0 {
-                        StatusPill("\(blocking.pendingChanges) pending", kind: .warning, systemImage: "clock", size: .small)
+                        SidebarPill(help: "Show what is blocked and what is waiting", action: showPendingChanges) {
+                            StatusPill("\(blocking.pendingChanges) pending", kind: .warning, systemImage: "clock", size: .small)
+                        }
                     }
                 }
                 .tag(SidebarItem.blocklists)
@@ -50,13 +52,21 @@ struct SidebarView: View {
                 let persistence = security.persistenceToReview
                 SidebarLabel("Persistence", figure: persistence > 0 ? nil : security.persistence.map { "\($0.items.count)" },
                              summary: persistenceSummary, systemImage: "arrow.triangle.2.circlepath") {
-                    if persistence > 0 { StatusPill("\(persistence)", kind: .warning, size: .small) }
+                    if persistence > 0 {
+                        SidebarPill(help: "Show only the items worth a look", action: showPersistenceToReview) {
+                            StatusPill("\(persistence)", kind: .warning, size: .small)
+                        }
+                    }
                 }
                 .tag(SidebarItem.persistence)
                 let flagged = security.flaggedProcessCount
                 SidebarLabel("Processes", figure: flagged > 0 ? nil : security.processes.map { "\($0.processes.count)" },
                              summary: processesSummary, systemImage: "cpu") {
-                    if flagged > 0 { StatusPill("\(flagged)", kind: .danger, systemImage: "exclamationmark.triangle.fill", size: .small) }
+                    if flagged > 0 {
+                        SidebarPill(help: "Show only the flagged processes", action: showFlaggedProcesses) {
+                            StatusPill("\(flagged)", kind: .danger, systemImage: "exclamationmark.triangle.fill", size: .small)
+                        }
+                    }
                 }
                 .tag(SidebarItem.processes)
                 let settings = checkup.toReviewCount
@@ -76,13 +86,39 @@ struct SidebarView: View {
             Section {
                 SidebarLabel("Settings", summary: settingsSummary, systemImage: "gearshape", tint: .hectorNeutral) {
                     if blocking.helperNeedsAttention {
-                        StatusPill("Helper", kind: .warning, size: .small)
+                        SidebarPill(help: "Open the helper's settings", action: { state.openSettings(.helper) }) {
+                            StatusPill("Helper", kind: .warning, size: .small)
+                        }
+                    } else if monitor.databasesAreOld {
+                        SidebarPill(help: "Update the country and network databases", action: { state.openSettings(.general) }) {
+                            StatusPill("Data", kind: .warning, size: .small)
+                        }
                     }
                 }
                 .tag(SidebarItem.settings)
             }
         }
         .listStyle(.sidebar)
+    }
+
+    // A pill leads to what it counts; the rest of the line opens the screen as it was left.
+
+    private func showPendingChanges() {
+        state.blocklistTab = .active
+        selection = .blocklists
+    }
+
+    private func showPersistenceToReview() {
+        state.search = ""
+        state.persistenceToReviewOnly = true
+        selection = .persistence
+    }
+
+    private func showFlaggedProcesses() {
+        state.search = ""
+        state.processesListeningOnly = false
+        state.processesFlaggedOnly = true
+        selection = .processes
     }
 
     /// Whether a section shows its rows; the sidebar's own chevron and the header both write it.
@@ -122,12 +158,29 @@ struct SidebarView: View {
     }
 
     private var settingsSummary: String {
-        blocking.helperNeedsAttention ? "The helper needs a look" : "General, helper, notifications, API keys"
+        if blocking.helperNeedsAttention { return "The helper needs a look" }
+        return monitor.databasesAreOld ? "The databases are over a month old" : "General, helper, notifications, API keys"
     }
 
     private var blocklistSummary: String {
         guard blocking.isHelperReady else { return "Helper not installed" }
         return blocking.enforcedSummary ?? "Nothing blocked"
+    }
+}
+
+/// A pill of the sidebar that can be clicked on its own.
+private struct SidebarPill<Pill: View>: View {
+    let help: String
+    let action: () -> Void
+    @ViewBuilder let pill: Pill
+
+    var body: some View {
+        Button(action: action) {
+            // The pill is small: the whole height of the line answers.
+            pill.padding(.vertical, Spacing.xs).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .help(help)
     }
 }
 

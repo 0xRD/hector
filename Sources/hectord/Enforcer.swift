@@ -169,7 +169,8 @@ final class Enforcer {
             listDomainCount: lastCompiled?.listDomains.count ?? 0,
             hostsLists: listStatus(subscribed: blocklist?.hostsLists ?? []),
             allowlistRemovedCount: lastCompiled?.allowlistRemovedCount ?? 0,
-            allowlistEffects: lastCompiled?.allowlistEffects ?? []
+            allowlistEffects: lastCompiled?.allowlistEffects ?? [],
+            countriesDownloadedAt: countriesDownloadedAt
         )
     }
 

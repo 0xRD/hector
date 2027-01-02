@@ -34,10 +34,11 @@ public enum ASNUpdater {
     static let minimumNetworks = 5_000
 
     /// Downloads, decompresses, validates, then atomically replaces `destination`.
-    /// Returns the URL the file came from.
+    /// `progress` is the share downloaded, from 0 to 1. Returns the URL the file came from.
     @discardableResult
-    public static func update(to destination: URL = defaultDatabaseURL) async throws -> URL {
-        try await DBIPDownload.install(from: candidateURLs(), to: destination) { csv in
+    public static func update(to destination: URL = defaultDatabaseURL,
+                              progress: (@Sendable (Double) -> Void)? = nil) async throws -> URL {
+        try await DBIPDownload.install(from: candidateURLs(), to: destination, progress: progress) { csv in
             // Parsed without the cache: it would be written next to this temporary file.
             let database = try ASNDatabase(csv: Data(contentsOf: csv, options: .mappedIfSafe))
             guard database.rangeCount >= minimumRanges, database.networkCount >= minimumNetworks else {
