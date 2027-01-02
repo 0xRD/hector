@@ -34,10 +34,15 @@ final class SecurityController {
     /// Items that appeared since an earlier scan (this launch or a previous one), until the user
     /// marks them as seen.
     private(set) var newPersistenceItems: Set<PersistenceItem.ID> = []
+    /// Known items that now run something else, with what changed, until marked as seen.
+    private(set) var changedPersistenceItems: [PersistenceItem.ID: [String]] = [:]
     /// Folders the user chose in the panel and that macOS kept closed all the same.
     private(set) var stillClosedFolders: Set<RefusedFolder> = []
     /// Called with the items that just appeared, after their signatures were read.
     @ObservationIgnored var onNewPersistenceItems: (([PersistenceItem]) -> Void)?
+    /// Called with the known items that just started running something else, and what changed.
+    @ObservationIgnored var onChangedPersistenceItems: (([(item: PersistenceItem, changes: [String])]) -> Void)?
+    @ObservationIgnored private lazy var knownPrograms = KnownPrograms.load()
     @ObservationIgnored private let knownPersistenceFile = KnownSetFile(named: "known-persistence")
     @ObservationIgnored private lazy var knownPersistence = knownPersistenceFile.load()
     var includeAppleItems = false
@@ -53,6 +58,8 @@ final class SecurityController {
 
     /// Keyed by the path that was analyzed: an executable or a bundle.
     private(set) var signatures: [String: SignatureState] = [:]
+    /// The file as it was when its signature was read: a replaced program is analyzed again.
+    @ObservationIgnored private var stamps: [String: FileStamp] = [:]
     /// Keyed by the same path as `signatures`.
     private(set) var virusTotal: [String: VirusTotalState] = [:]
     /// Read lazily from views, so not observed: filling it must not trigger a view update.
@@ -132,7 +139,9 @@ final class SecurityController {
         let fresh = admitPersistence(report, readBackgroundTasks: readBackgroundTasks, readPrivileged: readPrivileged)
         let paths = report.items.filter { !$0.isInert }.compactMap(Self.codePath(of:))
         await analyzeSignatures(of: paths)
+        let changed = admitPrograms(report)
         if !fresh.isEmpty { onNewPersistenceItems?(fresh) }
+        if !changed.isEmpty { onChangedPersistenceItems?(changed) }
         lookUpAutomaticallyIfWanted(paths)
     }
 
@@ -163,6 +172,21 @@ final class SecurityController {
         return candidates.filter { fresh.contains($0.id) }
     }
 
+    /// Compares what each known item runs, and who signed it, with the last time it was seen.
+    /// After the signatures are read.
+    private func admitPrograms(_ report: PersistenceReport) -> [(item: PersistenceItem, changes: [String])] {
+        let items = report.items.filter { $0.scope != .apple && !$0.isInert }
+        var current: [PersistenceItem.ID: ProgramFingerprint] = [:]
+        for item in items {
+            current[item.id] = ProgramFingerprint(item, signature: signature(of: Self.codePath(of: item)))
+        }
+        let before = knownPrograms
+        let changes = knownPrograms.admit(current)
+        if knownPrograms != before { knownPrograms.save() }
+        changedPersistenceItems.merge(changes) { $1 }
+        return items.compactMap { item in changes[item.id].map { (item, $0) } }
+    }
+
     /// Asks for each folder in turn, until one is cancelled, then reads again.
     func allowFolders(_ folders: [RefusedFolder]) async {
         var chosen: [RefusedFolder] = []
@@ -179,6 +203,7 @@ final class SecurityController {
 
     func markPersistenceAsSeen() {
         newPersistenceItems = []
+        changedPersistenceItems = [:]
     }
 
     /// The non-Apple paths among `paths`, looked up when the user asked for automatic lookups.
@@ -261,11 +286,22 @@ final class SecurityController {
 
     // MARK: - Signatures
 
-    /// Analyzes the paths not analyzed yet, a batch at a time so the lists fill in progressively.
+    /// Analyzes the paths not analyzed yet, or whose file changed since, a batch at a time so the
+    /// lists fill in progressively.
     func analyzeSignatures(of paths: [String]) async {
         var seen = Set<String>()
-        let pending = paths.filter { signatures[$0] == nil && seen.insert($0).inserted }
-        for path in pending { signatures[path] = .analyzing }
+        let unique = paths.filter { seen.insert($0).inserted }
+        let current = await Task.detached(priority: .utility) {
+            unique.reduce(into: [String: FileStamp]()) { $0[$1] = FileStamp(path: $1) }
+        }.value
+        // The demo's paths are made up: what it says about them stays.
+        let pending = unique.filter { signatures[$0] == nil || (!isDemo && stamps[$0] != current[$0]) }
+        for path in pending {
+            // What was known is about the previous file.
+            if signatures[path] != nil, virusTotal[path] != .checking { virusTotal[path] = nil }
+            signatures[path] = .analyzing
+            stamps[path] = current[path]
+        }
         let batchSize = 24
         for start in stride(from: 0, to: pending.count, by: batchSize) {
             let batch = Array(pending[start..<min(start + batchSize, pending.count)])

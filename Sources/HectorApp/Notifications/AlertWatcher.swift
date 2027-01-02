@@ -42,6 +42,7 @@ final class AlertWatcher {
         self.monitor = monitor
         privacy.onEvents = { [weak self] events in self?.captureEvents(events) }
         security.onNewPersistenceItems = { [weak self] items in self?.newPersistenceItems(items) }
+        security.onChangedPersistenceItems = { [weak self] changes in self?.changedPersistenceItems(changes) }
         notifier.onSettingsChange = { [weak self] in self?.update() }
         update()
     }
@@ -138,6 +139,19 @@ final class AlertWatcher {
         if items.count > shown.count {
             notifier.post(.persistence, title: "\(items.count - shown.count) more new items start by themselves",
                           body: "See Persistence.", key: "more", quietPeriod: 60)
+        }
+    }
+
+    private func changedPersistenceItems(_ changes: [(item: PersistenceItem, changes: [String])]) {
+        guard let notifier else { return }
+        for (item, changes) in changes.prefix(3) {
+            // No quiet period to speak of: each one is a different change.
+            notifier.post(.persistence, title: "Changed \(Self.singular(item.category)): \(item.label)",
+                          body: "It \(changes.joined(separator: ", and ")).", key: "changed:\(item.id)", quietPeriod: 1)
+        }
+        if changes.count > 3 {
+            notifier.post(.persistence, title: "\(changes.count - 3) more items changed what they run",
+                          body: "See Persistence.", key: "more-changed", quietPeriod: 60)
         }
     }
 

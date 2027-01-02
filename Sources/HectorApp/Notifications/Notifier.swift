@@ -26,7 +26,7 @@ enum AlertKind: String, CaseIterable, Identifiable {
         switch self {
         case .captureDevices: "Names the app when macOS tells which one."
         case .keyboardTaps: "A new active keyboard tap, checked every 30 seconds."
-        case .persistence: "A new launch agent, daemon, login item or extension, with its signature. Launch folders are watched as they change."
+        case .persistence: "A new launch agent, daemon, login item or extension, with its signature, or a known one that now runs something else. Launch folders are watched as they change."
         case .newApps: "The first connection of an app or process Hector has never seen connect."
         }
     }

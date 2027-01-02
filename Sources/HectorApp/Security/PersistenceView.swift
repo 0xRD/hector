@@ -114,9 +114,9 @@ struct PersistenceView: View {
                 .disabled(security.isScanningPersistence)
                 .help("Asks for an administrator's password, then shows what root's cron jobs, login hooks and SSH keys say. They are hidden again after five minutes.")
         }
-        if !security.newPersistenceItems.isEmpty {
+        if !security.newPersistenceItems.isEmpty || !security.changedPersistenceItems.isEmpty {
             Button("Mark as Seen") { security.markPersistenceAsSeen() }
-                .help("Removes the “New” label from the items that appeared since an earlier scan")
+                .help("Removes the “New” and “Changed” labels")
         }
         Button {
             Task { await security.scanPersistence() }
@@ -325,6 +325,9 @@ private struct PersistenceRow: View {
                     if security.newPersistenceItems.contains(item.id) {
                         StatusPill("New", kind: .info, showsIcon: false, size: .small)
                             .help("Appeared since an earlier scan")
+                    } else if let changes = security.changedPersistenceItems[item.id] {
+                        StatusPill("Changed", kind: .warning, showsIcon: false, size: .small)
+                            .help("Since an earlier scan, it \(changes.joined(separator: ", and "))")
                     }
                     Text(path ?? item.configurationPath ?? "–")
                         .font(.system(.caption, design: .monospaced))
@@ -386,6 +389,9 @@ struct PersistenceDetailView: View {
             }
             if let launcher = item.details["launcher"] {
                 Banner("Started through \(launcher); the signature shown is the app it opens.", kind: .info)
+            }
+            if let changes = security.changedPersistenceItems[item.id] {
+                Banner("Changed since an earlier scan", message: "It \(changes.joined(separator: ", and ")).", kind: .warning)
             }
             ForEach(item.notes, id: \.self) { note in
                 Banner(note, kind: .warning)

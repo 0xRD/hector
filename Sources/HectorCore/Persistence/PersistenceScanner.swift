@@ -413,7 +413,7 @@ public struct PersistenceScanner: Sendable {
         }
         var notes: [String] = []
         if result.truncated { notes.append("sfltool output was truncated") }
-        return SourceResult(items: PersistenceParsers.backgroundTaskItems(result.output), notes: notes)
+        return SourceResult(items: PersistenceParsers.backgroundTaskItems(result.output).map { AppleClaim.checked($0) }, notes: notes)
     }
 
     // MARK: - periodic
@@ -636,7 +636,7 @@ public struct PersistenceScanner: Sendable {
               result.succeeded else {
             return SourceResult(notes: ["could not list Safari extensions"])
         }
-        return SourceResult(items: PersistenceParsers.safariExtensions(result.output))
+        return SourceResult(items: PersistenceParsers.safariExtensions(result.output).map { AppleClaim.checked($0) })
     }
 }
 
