@@ -10,6 +10,8 @@ final class Enforcer {
         /// Reference from `pfctl -E`, released with `pfctl -X` so we never disable pf for others.
         var pfToken: String?
         var appliedAt: Date?
+        /// The last scheduled download of the country database, successful or not.
+        var countriesAttemptedAt: Date?
     }
 
     let dryRun: Bool
@@ -76,7 +78,7 @@ final class Enforcer {
     func apply(_ blocklist: Blocklist, downloadMissingLists: Bool = true) throws -> HelperStatus {
         // Nothing is downloaded at launch (the network may not be up, and the wait would hold
         // back every other rule): without the country database the rest is still restored, and
-        // the countries come back with the next apply.
+        // the countries come back once the scheduled check has downloaded it.
         let geo: GeoIPDatabase?
         if blocklist.blockedCountries.isEmpty {
             geo = nil
@@ -84,7 +86,7 @@ final class Enforcer {
             geo = try loadGeo()
         } else {
             geo = try? loadGeo(download: false)
-            if geo == nil { log("warning: the country database is missing or unreadable; countries are not blocked until the next apply.") }
+            if geo == nil { log("warning: the country database is missing or unreadable; countries are not blocked until it is downloaded.") }
         }
         let lists = availableLists(blocklist.hostsLists, downloadMissing: downloadMissingLists)
         let compiled = RuleCompiler.compile(blocklist, geo: geo, lists: lists)
@@ -95,6 +97,8 @@ final class Enforcer {
                 + "\(HelperLimits.maximumPFNetworks.formatted()) (pf's system-wide limit is about \(200_000.formatted())). "
                 + "Large countries such as the United States have more than \(250_000.formatted()) networks on their own.")
         }
+        // Before anything changes: a hosts file that cannot be read stops the apply here.
+        let hosts = try HostsFile.read(hostsFile)
         let ruleset = pfDirectory.appending(path: "netbite.pf.conf")
         let files: [(URL, String)] = [
             (ruleset, PFAnchor.ruleset(tableDirectory: pfDirectory.path)),
@@ -116,7 +120,7 @@ final class Enforcer {
 
         var state = loadState()
         try enablePF(&state)
-        try writeHosts(domains: compiled.hostsDomains, listDomains: compiled.listDomains)
+        try writeHosts(over: hosts, domains: compiled.hostsDomains, listDomains: compiled.listDomains)
         state.appliedAt = Date()
         try saveState(state)
         try writeFile(JSONEncoder.hector.encode(blocklist), to: blocklistFile, mode: 0o600)
@@ -132,7 +136,7 @@ final class Enforcer {
             _ = try? run("/sbin/pfctl", "-X", token)
             state.pfToken = nil
         }
-        try writeHosts(domains: [], listDomains: [])
+        try writeHosts(over: HostsFile.read(hostsFile), domains: [], listDomains: [])
         state.appliedAt = nil
         try saveState(state)
         try? FileManager.default.removeItem(at: blocklistFile)
@@ -185,10 +189,10 @@ final class Enforcer {
     }
 
     /// Called by the server loop between requests and when it wakes up. Scheduled downloads (lists
-    /// due weekly, or `retryInterval` after a failure) run in the background so the helper keeps
+    /// due weekly, the country database monthly, or `retryInterval` after a failure) run in the background so the helper keeps
     /// answering; their results are recorded and applied here, on the loop's thread. Cheap when
     /// nothing is due.
-    func refreshHostsListsIfDue(now: Date = Date()) {
+    func refreshDownloadsIfDue(now: Date = Date()) {
         if let fetch = backgroundFetch {
             guard let results = fetch.results() else { return }
             backgroundFetch = nil
@@ -196,20 +200,34 @@ final class Enforcer {
             for (source, result) in results {
                 if record(result, for: source, at: fetch.startedAt) { changed = true }
             }
+            let previousCountries = try? Data(contentsOf: geoFile)
+            let countriesChanged = fetch.countriesResult().map(recordCountries) ?? false
             // Read again: the blocklist may have been changed or flushed meanwhile.
-            guard changed, let blocklist = try? Blocklist.load(from: blocklistFile) else { return }
+            guard changed || countriesChanged, let blocklist = try? Blocklist.load(from: blocklistFile) else { return }
             do {
                 _ = try apply(blocklist, downloadMissingLists: false)
-                log("Applied the updated hosts lists.")
+                log("Applied the updated downloads.")
             } catch {
-                log("Could not apply the updated hosts lists: \(error)")
+                log("Could not apply the updated downloads: \(error)")
+                // The rules in force came from the previous database; the next boot must be able
+                // to restore them (the new one may hold more networks than allowed).
+                if countriesChanged, let previousCountries {
+                    do {
+                        try writeFile(previousCountries, to: geoFile, mode: 0o644)
+                        log("Kept the previous country database.")
+                    } catch {
+                        log("Could not put the previous country database back: \(error)")
+                    }
+                }
             }
             return
         }
 
         guard now >= nextListCheck else { return }
         nextListCheck = now.addingTimeInterval(HostsListCatalog.checkInterval)
-        guard let blocklist = try? Blocklist.load(from: blocklistFile), !blocklist.hostsLists.isEmpty else { return }
+        guard let blocklist = try? Blocklist.load(from: blocklistFile) else { return }
+        let countriesDue = !blocklist.blockedCountries.isEmpty
+            && GeoIPUpdater.isDue(downloadedAt: countriesDownloadedAt, attemptedAt: loadState().countriesAttemptedAt, now: now)
         var requests: [BackgroundFetch.Request] = []
         for id in blocklist.hostsLists.sorted() {
             guard let source = HostsListCatalog.source(id) else { continue }
@@ -219,8 +237,14 @@ final class Enforcer {
             requests.append(BackgroundFetch.Request(source: source, etag: hasCopy ? state.etag : nil,
                                                     lastModified: hasCopy ? state.lastModified : nil))
         }
-        guard !requests.isEmpty else { return }
-        log("Checking \(requests.count) hosts list(s) for updates in the background.")
+        guard !requests.isEmpty || countriesDue else { return }
+        if !requests.isEmpty { log("Checking \(requests.count) hosts list(s) for updates in the background.") }
+        if countriesDue {
+            log("Downloading the DB-IP country database in the background.")
+            var state = loadState()
+            state.countriesAttemptedAt = now
+            do { try saveState(state) } catch { log("Could not save the state: \(error)") }
+        }
         let fetch = BackgroundFetch(startedAt: now)
         backgroundFetch = fetch
         let pending: [BackgroundFetch.Request] = requests
@@ -234,7 +258,33 @@ final class Enforcer {
                     fetch.add(request.source, .failure(error))
                 }
             }
+            if countriesDue {
+                fetch.setCountries(Result {
+                    // Checked here, off the rules queue: parsing takes about a second.
+                    let csv = try Unprivileged.countriesCSV()
+                    try GeoIPUpdater.checkPlausible(GeoIPDatabase(csv: csv))
+                    return csv
+                })
+            }
             fetch.finish()
+        }
+    }
+
+    /// When the country database in use was written, `nil` without one.
+    private var countriesDownloadedAt: Date? {
+        (try? FileManager.default.attributesOfItem(atPath: geoFile.path))?[.modificationDate] as? Date
+    }
+
+    /// Writes a country database downloaded on schedule. On any failure the copy in use stays.
+    /// Returns `true` when it was replaced.
+    private func recordCountries(_ result: Result<Data, any Error>) -> Bool {
+        do {
+            try writeFile(try result.get(), to: geoFile, mode: 0o644)
+            log("The country database was updated.")
+            return true
+        } catch {
+            log("Could not update the country database: \(error)")
+            return false
         }
     }
 
@@ -385,12 +435,11 @@ final class Enforcer {
 
     // MARK: - /etc/hosts
 
-    private func writeHosts(domains: [String], listDomains: [String]) throws {
-        let current = (try? String(contentsOf: hostsFile, encoding: .utf8)) ?? ""
+    private func writeHosts(over current: Data, domains: [String], listDomains: [String]) throws {
         let updated = HostsFile.render(existing: current, domains: domains, listDomains: listDomains)
         guard updated != current else { return }
         // /etc/hosts must stay world-readable: every process resolves names through it.
-        try writeFile(Data(updated.utf8), to: hostsFile, mode: 0o644)
+        try writeFile(updated, to: hostsFile, mode: 0o644)
         _ = try? run("/usr/bin/dscacheutil", "-flushcache")
         _ = try? run("/usr/bin/killall", "-HUP", "mDNSResponder")
     }
@@ -487,6 +536,7 @@ final class BackgroundFetch: @unchecked Sendable {
     let startedAt: Date
     private let lock = NSLock()
     private var collected: [(HostsListSource, Result<HostsListDownloader.Outcome, any Error>)] = []
+    private var countries: Result<Data, any Error>?
     private var finished = false
 
     init(startedAt: Date) {
@@ -495,6 +545,16 @@ final class BackgroundFetch: @unchecked Sendable {
 
     func add(_ source: HostsListSource, _ result: Result<HostsListDownloader.Outcome, any Error>) {
         lock.withLock { collected.append((source, result)) }
+    }
+
+    /// The country database: a CSV already parsed and found plausible.
+    func setCountries(_ result: Result<Data, any Error>) {
+        lock.withLock { countries = result }
+    }
+
+    /// `nil` when the country database was not part of this fetch.
+    func countriesResult() -> Result<Data, any Error>? {
+        lock.withLock { countries }
     }
 
     func finish() {

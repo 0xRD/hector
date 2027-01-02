@@ -321,12 +321,12 @@ func rules(_ args: Arguments) async throws {
         let out = URL(fileURLWithPath: outPath, isDirectory: true)
         try FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
         let hostsPath = args.options["--hosts"] ?? "/etc/hosts"
-        let currentHosts = (try? String(contentsOfFile: hostsPath, encoding: .utf8)) ?? ""
+        let currentHosts = try HostsFile.read(URL(fileURLWithPath: hostsPath))
         let ruleset = out.appending(path: "netbite.pf.conf")
         try PFAnchor.ruleset(tableDirectory: out.path).write(to: ruleset, atomically: true, encoding: .utf8)
         try PFAnchor.tableFile(compiled.blockTable).write(to: out.appending(path: "\(PFAnchor.blockTable).table"), atomically: true, encoding: .utf8)
         try PFAnchor.tableFile(compiled.geoTable).write(to: out.appending(path: "\(PFAnchor.geoTable).table"), atomically: true, encoding: .utf8)
-        try HostsFile.render(existing: currentHosts, domains: compiled.hostsDomains, listDomains: compiled.listDomains).write(to: out.appending(path: "hosts"), atomically: true, encoding: .utf8)
+        try HostsFile.render(existing: currentHosts, domains: compiled.hostsDomains, listDomains: compiled.listDomains).write(to: out.appending(path: "hosts"), options: .atomic)
         print("\nWrote \(out.path)/{netbite.pf.conf, \(PFAnchor.blockTable).table, \(PFAnchor.geoTable).table, hosts}")
         print("The helper would then run:")
         PFAnchor.applyCommands(rulesetPath: ruleset.path).forEach { print("  " + $0.joined(separator: " ")) }

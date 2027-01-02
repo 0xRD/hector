@@ -27,8 +27,8 @@ What the helper does with root, and nothing else:
 
 - writes its own files under `/Library/Application Support/Hector` (mode 0700, root only);
 - loads the pf anchor `com.apple/250.Netbite`, takes and releases its own `pfctl -E` reference;
-- rewrites the Netbite section of `/etc/hosts` and flushes the DNS cache;
-- has the DB-IP country database downloaded when a country is blocked, and the hosts lists the user subscribed to, from the fixed HTTPS addresses of its built-in catalog, when they are applied and then at most weekly; the downloads themselves run in a child that is not root (see [Unprivileged downloads](#unprivileged-downloads));
+- rewrites the Netbite section of `/etc/hosts` (the rest is copied byte for byte; a file that cannot be read is left alone) and flushes the DNS cache;
+- has the DB-IP country database downloaded when a country is blocked, and the hosts lists the user subscribed to, from the fixed HTTPS addresses of its built-in catalog, when they are applied, then at most weekly for the lists and every 30 days for the country database; the downloads themselves run in a child that is not root (see [Unprivileged downloads](#unprivileged-downloads));
 - lists processes, runs `/usr/bin/sfltool dumpbtm`, and reads the persistence files only root can read (crontabs, sudoers, every user's authorized SSH keys and shell startup files, root's login hooks) for the read requests above;
 - installs and uninstalls itself (`/Library/PrivilegedHelperTools`, `/Library/LaunchDaemons`, `/Library/Logs/Hector`).
 
