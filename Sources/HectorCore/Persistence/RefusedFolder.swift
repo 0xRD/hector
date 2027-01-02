@@ -12,6 +12,16 @@ public struct RefusedFolder: Codable, Hashable, Sendable {
         self.path = path
     }
 
+    /// Whether the folder still may not be read.
+    public var isClosed: Bool {
+        do {
+            _ = try Self.names(at: URL(fileURLWithPath: path))
+            return false
+        } catch {
+            return true
+        }
+    }
+
     /// The names in a folder; `nil` when there is no such folder.
     /// - Throws: the error when the folder is there but may not be read.
     static func names(at url: URL) throws -> [String]? {

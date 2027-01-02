@@ -360,6 +360,24 @@ public struct PersistenceScanner: Sendable {
         return nil
     }
 
+    /// Why nothing was found at `path`: hidden from Hector, behind a broken link, or simply gone.
+    static func missingProgramNote(_ path: String) -> String {
+        var info = stat()
+        if stat(path, &info) != 0, errno == EPERM || errno == EACCES {
+            return "program could not be checked: Hector may not read its folder"
+        }
+        var current = ""
+        for component in path.split(separator: "/") {
+            current += "/" + component
+            guard lstat(current, &info) == 0 else { break }
+            if info.st_mode & S_IFMT == S_IFLNK, stat(current, &info) != 0,
+               let target = try? FileManager.default.destinationOfSymbolicLink(atPath: current) {
+                return "program does not exist: the link “\(component)” in its path leads to “\(target)”, which is missing"
+            }
+        }
+        return "program does not exist"
+    }
+
     /// Red flags KnockKnock-style tools look for in what a job launches.
     static func executableNotes(_ executable: String?, arguments: [String], roots: Roots) -> [String] {
         guard let executable else { return [] }
@@ -368,7 +386,7 @@ public struct PersistenceScanner: Sendable {
             notes.append("program path is not absolute")
         } else if !FileManager.default.fileExists(atPath: executable),
                   !FileManager.default.fileExists(atPath: roots.onDisk(executable)) {
-            notes.append("program does not exist")
+            notes.append(missingProgramNote(roots.onDisk(executable)))
         }
         let risky = ["/tmp/", "/private/tmp/", "/var/tmp/", "/private/var/tmp/", "/Users/Shared/"]
         if risky.contains(where: executable.hasPrefix) { notes.append("program lives in a world-writable folder") }
@@ -395,7 +413,7 @@ public struct PersistenceScanner: Sendable {
         }
         var notes: [String] = []
         if result.truncated { notes.append("sfltool output was truncated") }
-        return SourceResult(items: PersistenceParsers.backgroundTaskItems(result.output), notes: notes)
+        return SourceResult(items: PersistenceParsers.backgroundTaskItems(result.output).map { AppleClaim.checked($0) }, notes: notes)
     }
 
     // MARK: - periodic
@@ -618,7 +636,7 @@ public struct PersistenceScanner: Sendable {
               result.succeeded else {
             return SourceResult(notes: ["could not list Safari extensions"])
         }
-        return SourceResult(items: PersistenceParsers.safariExtensions(result.output))
+        return SourceResult(items: PersistenceParsers.safariExtensions(result.output).map { AppleClaim.checked($0) })
     }
 }
 

@@ -71,8 +71,8 @@ func serve(dryRunRoot: URL?, socketPath: String) async throws -> Never {
     // Connections are served side by side (at most `HelperLimits.maximumConcurrentClients`), so
     // the app's once-per-second snapshot never waits behind a long apply. Everything that reads or
     // changes the rules goes through `gate`, one at a time. Between connections, and at least
-    // every few minutes when nobody talks to the helper, subscribed hosts lists that are due are
-    // downloaded again.
+    // every few minutes when nobody talks to the helper, subscribed hosts lists and the country
+    // database are downloaded again when they are due.
     //
     // The stored blocklist is restored first on that same queue, after the socket is open: with
     // large lists or countries it takes seconds, and a client that connects meanwhile (the app
@@ -108,7 +108,7 @@ func acceptForever(server: Int32, gate: EnforcerGate, dryRun: Bool) -> Never {
                 slots.signal()
             }
         }
-        gate.async { $0.refreshHostsListsIfDue() }
+        gate.async { $0.refreshDownloadsIfDue() }
     }
 }
 

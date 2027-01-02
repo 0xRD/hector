@@ -79,6 +79,33 @@ import Testing
 }
 
 @Suite struct HostsFileTests {
+    /// "é" in Latin-1 is not valid UTF-8; the file used to be taken for an empty one.
+    @Test func keepsAFileInAnotherEncoding() throws {
+        var stock = Data("127.0.0.1 localhost\n# r".utf8)
+        stock.append(0xE9)
+        stock.append(Data("seau\r\n10.0.0.5 nas.example\n".utf8))
+        let added = HostsFile.render(existing: stock, domains: ["a.example"])
+        #expect(added.starts(with: stock))
+        #expect(added.range(of: Data("0.0.0.0 a.example\n".utf8)) != nil)
+        #expect(HostsFile.render(existing: added, domains: ["a.example"]) == added)
+        #expect(HostsFile.render(existing: added, domains: []) == stock)
+    }
+
+    @Test func anOrphanMarkerDoesNotTakeTheUsersLines() {
+        let damaged = "\(HostsFile.beginMarker)\n10.0.0.5 nas.example\n"
+        let added = HostsFile.render(existing: damaged, domains: ["a.example"])
+        #expect(HostsFile.render(existing: added, domains: ["b.example"]).contains("10.0.0.5 nas.example\n"))
+        #expect(HostsFile.render(existing: added, domains: []) == damaged)
+    }
+
+    @Test func onlyAMissingFileReadsAsEmpty() throws {
+        let folder = FileManager.default.temporaryDirectory.appending(path: "hector-hosts-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        #expect(try HostsFile.read(folder.appending(path: "none")).isEmpty)
+        #expect(throws: (any Error).self) { try HostsFile.read(folder) }
+    }
+
     static let stock = """
     ##
     # Host Database

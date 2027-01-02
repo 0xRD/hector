@@ -35,15 +35,14 @@ public enum PersistenceParsers {
     /// folders and the launchd scan already reports them with their full configuration.
     /// "developer" records only group items by vendor and are skipped too.
     public static func backgroundTaskItems(_ text: String) -> [PersistenceItem] {
-        var items: [PersistenceItem] = []
+        var records: [(fields: [String: String], uid: Int?)] = []
         var uid: Int?
         var record: [String: String] = [:]
         var inRecord = false
 
         func flush() {
             defer { record = [:]; inRecord = false }
-            guard inRecord, let item = backgroundTaskItem(record, uid: uid) else { return }
-            items.append(item)
+            if inRecord { records.append((record, uid)) }
         }
 
         for rawLine in text.split(whereSeparator: \.isNewline) {
@@ -62,10 +61,38 @@ public enum PersistenceParsers {
             }
         }
         flush()
-        return items
+
+        // What an app carries inside is given relative to the app, its parent record.
+        struct Parent: Hashable { let uid: Int?; let identifier: String }
+        var apps: [Parent: Set<String>] = [:]
+        for (fields, uid) in records {
+            guard let identifier = fields["Identifier"], let path = filePath(fields["URL"]),
+                  path.hasPrefix("/"), path.hasSuffix(".app") else { continue }
+            apps[Parent(uid: uid, identifier: identifier), default: []].insert(path)
+        }
+        return records.compactMap { fields, uid in
+            // Two apps with one identifier: which one it is cannot be told.
+            let parents = fields["Parent Identifier"].flatMap { apps[Parent(uid: uid, identifier: $0)] } ?? []
+            return backgroundTaskItem(fields, uid: uid, parent: parents.count == 1 ? parents.first : nil)
+        }
     }
 
-    private static func backgroundTaskItem(_ record: [String: String], uid: Int?) -> PersistenceItem? {
+    /// The path in a "URL" field: a file URL, or a plain path that is not percent-encoded.
+    private static func filePath(_ value: String?) -> String? {
+        guard var path = nonNull(value) else { return nil }
+        if path.hasPrefix("file:") { return URL(string: path)?.path }
+        while path.count > 1, path.hasSuffix("/") { path.removeLast() }
+        return path
+    }
+
+    /// `path` inside `parent` when it is relative; unchanged without a parent, or when it would
+    /// lead out of it.
+    private static func resolved(_ path: String?, in parent: String?) -> String? {
+        guard let path, let parent, !path.hasPrefix("/"), !path.split(separator: "/").contains("..") else { return path }
+        return parent + "/" + path
+    }
+
+    private static func backgroundTaskItem(_ record: [String: String], uid: Int?, parent: String?) -> PersistenceItem? {
         let type = record["Type"].map { $0.components(separatedBy: " (").first ?? $0 } ?? ""
         let category: PersistenceItem.Category
         switch type {
@@ -76,8 +103,8 @@ public enum PersistenceParsers {
 
         let identifier = record["Identifier"].map(stripTypePrefix)
         let label = nonNull(record["Name"]) ?? identifier ?? "unnamed"
-        let url = nonNull(record["URL"]).flatMap { URL(string: $0) }.map(\.path)
-        let executable = nonNull(record["Executable Path"]) ?? url
+        let url = resolved(filePath(record["URL"]), in: parent)
+        let executable = resolved(nonNull(record["Executable Path"]), in: parent) ?? url
         let disposition = record["Disposition"] ?? ""
         let bundleID = nonNull(record["Bundle Identifier"])
             ?? nonNull(record["Assoc. Bundle IDs"]).flatMap(firstBracketed)
@@ -154,7 +181,9 @@ public enum PersistenceParsers {
             var details = ["state": state, "name": columns[4]]
             if !kind.isEmpty { details["type"] = kind }
             items.append(PersistenceItem(
-                category: .systemExtension, scope: bundleID.hasPrefix("com.apple.") ? .apple : .system,
+                // Apple's own have no team; one with a team only borrows the prefix.
+                category: .systemExtension,
+                scope: bundleID.hasPrefix("com.apple.") && (team.isEmpty || team == "-") ? .apple : .system,
                 label: bundleID, version: versions.components(separatedBy: "/").first,
                 teamIdentifier: team.isEmpty || team == "-" ? nil : team,
                 isDisabled: columns[0].trimmingCharacters(in: .whitespaces) != "*",

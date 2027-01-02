@@ -42,6 +42,13 @@ struct HelperSettings: View {
                 LabeledContent("Rules last applied") {
                     Text(status.appliedAt.map { Display.dateTime($0) } ?? "Never").foregroundStyle(.secondary)
                 }
+                // An older helper does not say: nothing, rather than "none".
+                if status.countriesDownloadedAt != nil || blocking.helperInfo?.supports(.countriesDate) == true {
+                    LabeledContent("Country database") {
+                        Text(status.countriesDownloadedAt.map { Display.dateTime($0) } ?? "Not downloaded").foregroundStyle(.secondary)
+                    }
+                    .help("The helper's own copy, used to block countries. Renewed every 30 days while a country is blocked. The map uses the app's copy, in General.")
+                }
             }
             LabeledContent("Log") {
                 Text(HelperPaths.logFile).font(.dataMonoCaption).foregroundStyle(.secondary).textSelection(.enabled)

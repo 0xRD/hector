@@ -161,6 +161,26 @@ private final class FakeTools: @unchecked Sendable {
         #expect(ghost.notes.contains("program does not exist"))
     }
 
+    @Test(.enabled(if: geteuid() != 0, "root reads every folder"))
+    func saysWhyAProgramIsMissing() throws {
+        let fixture = try Fixture()
+        let updater = fixture.home.appending(path: "Updater")
+        let closed = fixture.home.appending(path: "Closed")
+        defer {
+            try? FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: closed.path)
+            fixture.remove()
+        }
+        for url in [updater, closed] { try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true) }
+        try FileManager.default.createSymbolicLink(atPath: updater.path + "/Current", withDestinationPath: "1.0")
+        try FileManager.default.setAttributes([.posixPermissions: 0], ofItemAtPath: closed.path)
+
+        #expect(PersistenceScanner.missingProgramNote(updater.path + "/Current/tool")
+            == "program does not exist: the link “Current” in its path leads to “1.0”, which is missing")
+        #expect(PersistenceScanner.missingProgramNote(closed.path + "/tool")
+            == "program could not be checked: Hector may not read its folder")
+        #expect(PersistenceScanner.missingProgramNote(updater.path + "/tool") == "program does not exist")
+    }
+
     @Test func appleJobsAreOptIn() throws {
         let fixture = try makeFixture()
         defer { fixture.remove() }
@@ -502,6 +522,9 @@ private final class FakeTools: @unchecked Sendable {
         let report = fixture.scanner().scan(options: .init(categories: [.browserExtension]))
         #expect(report.refusedFolders.map(\.owner) == ["Google Chrome", "Vivaldi", "Firefox"])
         #expect(report.refusedFolders.map(\.path) == [closed[0].path, closed[2].path, closed[1].path])
+        #expect(report.refusedFolders.filter { $0.isClosed }.count == 3)
+        try setMode(0o700)
+        #expect(report.refusedFolders.filter { $0.isClosed }.isEmpty)
         // The profiles around the closed one are still read, and a browser that is not installed is not mentioned.
         #expect(report.items.map { $0.details["profile"] } == ["Profile 1", "Profile 3"])
     }

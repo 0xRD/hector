@@ -27,8 +27,8 @@ What the helper does with root, and nothing else:
 
 - writes its own files under `/Library/Application Support/Hector` (mode 0700, root only);
 - loads the pf anchor `com.apple/250.Netbite`, takes and releases its own `pfctl -E` reference;
-- rewrites the Netbite section of `/etc/hosts` and flushes the DNS cache;
-- has the DB-IP country database downloaded when a country is blocked, and the hosts lists the user subscribed to, from the fixed HTTPS addresses of its built-in catalog, when they are applied and then at most weekly; the downloads themselves run in a child that is not root (see [Unprivileged downloads](#unprivileged-downloads));
+- rewrites the Netbite section of `/etc/hosts` (the rest is copied byte for byte; a file that cannot be read is left alone) and flushes the DNS cache;
+- has the DB-IP country database downloaded when a country is blocked, and the hosts lists the user subscribed to, from the fixed HTTPS addresses of its built-in catalog, when they are applied, then at most weekly for the lists and every 30 days for the country database; the downloads themselves run in a child that is not root (see [Unprivileged downloads](#unprivileged-downloads));
 - lists processes, runs `/usr/bin/sfltool dumpbtm`, and reads the persistence files only root can read (crontabs, sudoers, every user's authorized SSH keys and shell startup files, root's login hooks) for the read requests above;
 - installs and uninstalls itself (`/Library/PrivilegedHelperTools`, `/Library/LaunchDaemons`, `/Library/Logs/Hector`).
 
@@ -83,7 +83,7 @@ How it stays safe:
 
 Limits: the red flags are a short list of patterns, not an analysis: a clean result does not mean a clean file, and `nohup` in your own `.zshrc` is flagged too. macOS may refuse the crontab folder even to root (it is protected like Full Disk Access data); the helper then says so and the app falls back to `crontab -l` for your own table. `ZDOTDIR`, `AuthorizedKeysFile` and `AuthorizedKeysCommand` in `sshd_config`, and what the authorization database references are not followed.
 
-Browser folders that macOS keeps from Hector (Chrome, Brave and Edge since macOS 27) are named as not read, never shown as empty. Hector needs no Full Disk Access: from macOS 27.3 you can allow those folders only, in Files & Folders; before, it does not ask.
+Browser folders that macOS keeps from Hector (Chrome, Brave and Edge since macOS 27) are named as not read, never shown as empty. Hector needs no Full Disk Access: "Allow…" in Persistence opens a panel on one folder, and choosing it there lets Hector read that folder only (any other choice is turned down). macOS keeps that access after a relaunch and may not list it in Privacy & Security. From macOS 27.3 you can also allow single folders in Files & Folders.
 
 ## Sandbox
 

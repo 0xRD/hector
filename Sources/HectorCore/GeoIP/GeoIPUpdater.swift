@@ -41,16 +41,33 @@ public enum GeoIPUpdater {
     static let minimumRanges = 100_000
     static let minimumCountries = 200
 
+    /// DB-IP publishes one file a month; the helper's copy is replaced when it is older than this.
+    public static let refreshInterval: TimeInterval = 30 * 24 * 3_600
+    /// After a failed download, wait this long before trying again on schedule.
+    public static let retryInterval: TimeInterval = 6 * 3_600
+
+    /// Whether the copy downloaded at `downloadedAt` (`nil`: there is none) should be replaced.
+    public static func isDue(downloadedAt: Date?, attemptedAt: Date?, now: Date) -> Bool {
+        if let attemptedAt, now.timeIntervalSince(attemptedAt) < retryInterval { return false }
+        guard let downloadedAt else { return true }
+        return now.timeIntervalSince(downloadedAt) >= refreshInterval
+    }
+
+    /// Throws unless `database` has the size of a real one.
+    public static func checkPlausible(_ database: GeoIPDatabase) throws {
+        guard database.rangeCount >= minimumRanges, database.countries.count >= minimumCountries else {
+            throw UpdateError.implausible(ranges: database.rangeCount, countries: database.countries.count)
+        }
+    }
+
     /// Downloads, decompresses, validates, then atomically replaces `destination`.
-    /// Returns the URL the file came from.
+    /// `progress` is the share downloaded, from 0 to 1. Returns the URL the file came from.
     @discardableResult
-    public static func update(to destination: URL = defaultDatabaseURL) async throws -> URL {
-        try await DBIPDownload.install(from: candidateURLs(), to: destination) { csv in
+    public static func update(to destination: URL = defaultDatabaseURL,
+                              progress: (@Sendable (Double) -> Void)? = nil) async throws -> URL {
+        try await DBIPDownload.install(from: candidateURLs(), to: destination, progress: progress) { csv in
             // Parsed without the cache: it would be written next to this temporary file.
-            let database = try GeoIPDatabase(csv: Data(contentsOf: csv, options: .mappedIfSafe))
-            guard database.rangeCount >= minimumRanges, database.countries.count >= minimumCountries else {
-                throw UpdateError.implausible(ranges: database.rangeCount, countries: database.countries.count)
-            }
+            try checkPlausible(GeoIPDatabase(csv: Data(contentsOf: csv, options: .mappedIfSafe)))
         }
     }
 }

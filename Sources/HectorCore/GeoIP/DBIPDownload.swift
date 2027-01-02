@@ -7,6 +7,12 @@ import Foundation
 /// helper when a country is blocked): HTTPS only, redirects included, bounded in time and size,
 /// checked by the caller before it replaces the installed file.
 enum DBIPDownload {
+    /// Called with the share of the file received, from 0 to 1, when the server gave its size.
+    typealias Progress = @Sendable (Double) -> Void
+
+    /// How often progress is reported and the size limit checked, in bytes.
+    private static let chunkSize = 64 * 1024
+
     /// A compressed file larger than this is refused. The real files are a few tens of MB.
     static let maximumCompressedBytes = 150 * 1024 * 1024
     /// Decompression stops past this size, so a gzip bomb cannot fill the disk.
@@ -35,7 +41,8 @@ enum DBIPDownload {
 
     /// Downloads the first candidate that exists, decompresses it, lets `validate` refuse it, then
     /// atomically replaces `destination`. Returns the URL the file came from.
-    static func install(from candidates: [URL], to destination: URL, validate: (URL) throws -> Void) async throws -> URL {
+    static func install(from candidates: [URL], to destination: URL, progress: Progress? = nil,
+                        validate: (URL) throws -> Void) async throws -> URL {
         let configuration = URLSessionConfiguration.ephemeral
         configuration.timeoutIntervalForRequest = 60
         configuration.timeoutIntervalForResource = 600
@@ -53,7 +60,7 @@ enum DBIPDownload {
             let gz = temporaryFolder.appending(path: "hector-\(UUID().uuidString).csv.gz")
             defer { try? FileManager.default.removeItem(at: gz) }
             do {
-                try await save(bytes, to: gz)
+                try await save(bytes, to: gz, expected: http.expectedContentLength, progress: progress)
             } catch {
                 bytes.task.cancel()
                 throw error
@@ -92,23 +99,25 @@ enum DBIPDownload {
     }
 
     /// Writes a download to `destination`, failing past `maximumCompressedBytes`.
-    private static func save(_ bytes: URLSession.AsyncBytes, to destination: URL) async throws {
+    private static func save(_ bytes: URLSession.AsyncBytes, to destination: URL, expected: Int64, progress: Progress?) async throws {
         let output = try newFile(at: destination)
         defer { try? output.close() }
-        var buffer = Data(capacity: 1 << 20)
+        var buffer = Data(capacity: chunkSize)
         var written = 0
         for try await byte in bytes {
             buffer.append(byte)
-            if buffer.count == 1 << 20 {
+            if buffer.count == chunkSize {
                 written += buffer.count
                 guard written <= maximumCompressedBytes else {
                     throw GeoIPUpdater.UpdateError.tooLarge(bytes: written, limit: maximumCompressedBytes)
                 }
                 try output.write(contentsOf: buffer)
                 buffer.removeAll(keepingCapacity: true)
+                if expected > 0 { progress?(min(Double(written) / Double(expected), 1)) }
             }
         }
         try output.write(contentsOf: buffer)
+        progress?(1)
     }
 
     /// Decompresses `source` into `destination` with `/usr/bin/gunzip -c`, stopping (and failing)

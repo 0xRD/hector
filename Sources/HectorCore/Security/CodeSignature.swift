@@ -147,6 +147,27 @@ public enum CodeSignature {
         return info
     }
 
+    /// Whether Apple signed the code at `path`: as part of macOS, or as one of its App Store apps
+    /// (only Apple can publish a `com.apple.` identifier there). The bundle's resources are not
+    /// read, so this stays quick on an app the size of Xcode.
+    public static func isSignedByApple(_ path: String) -> Bool {
+        var staticCode: SecStaticCode?
+        guard SecStaticCodeCreateWithPath(URL(fileURLWithPath: path) as CFURL, [], &staticCode) == errSecSuccess,
+              let code = staticCode else { return false }
+        let flags = SecCSFlags(rawValue: kSecCSCheckAllArchitectures | kSecCSStrictValidate | kSecCSDoNotValidateResources)
+        func satisfies(_ text: String) -> Bool {
+            var requirement: SecRequirement?
+            guard SecRequirementCreateWithString(text as CFString, [], &requirement) == errSecSuccess, let requirement else { return false }
+            return SecStaticCodeCheckValidity(code, flags, requirement) == errSecSuccess
+        }
+        if satisfies(appleRequirement) { return true }
+        var information: CFDictionary?
+        guard satisfies(appStoreRequirement),
+              SecCodeCopySigningInformation(code, SecCSFlags(rawValue: kSecCSSigningInformation), &information) == errSecSuccess,
+              let identifier = (information as? [String: Any])?[kSecCodeInfoIdentifier as String] as? String else { return false }
+        return identifier.hasPrefix("com.apple.")
+    }
+
     static func trustLevel(of info: CodeSignatureInfo) -> TrustLevel {
         if !info.isSigned { return .unsigned }
         if !info.isValid { return .invalid }

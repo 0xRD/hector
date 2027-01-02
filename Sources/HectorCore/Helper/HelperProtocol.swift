@@ -2,7 +2,7 @@ import Foundation
 
 public enum HectorVersion {
     /// The single version string of the app, the CLI and the helper. `scripts/bundle-app.sh` reads it.
-    public static let current = "0.6.2"
+    public static let current = "0.6.3"
 }
 
 /// Where the privileged helper lives once installed, and how to reach it.
@@ -99,10 +99,12 @@ public enum HelperCapability: String, Codable, CaseIterable, Sendable {
     case rootPersistence
     /// `processes` replies carry each process's CPU, memory and listening ports.
     case processUsage
+    /// `status` replies say when the country database was downloaded.
+    case countriesDate
 
     /// What a reply carries rather than a request the helper takes. A helper without one of
     /// these still answers, with less in it, and is reported as outdated.
-    public static let replyFeatures: Set<HelperCapability> = [.processUsage]
+    public static let replyFeatures: Set<HelperCapability> = [.processUsage, .countriesDate]
 }
 
 /// The helper's answer to `hello`.
@@ -257,11 +259,15 @@ public struct HelperStatus: Codable, Sendable, Equatable {
     /// What each allowlist entry overrode (`CompiledBlocklist.allowlistEffects`). Only the helper
     /// can compute list counts: the app has no copy of the lists. `nil` from older helpers.
     public var allowlistEffects: [AllowlistEffect]?
+    /// When the helper's own copy of the country database was downloaded; `nil` without a copy,
+    /// and from helpers without `HelperCapability.countriesDate`.
+    public var countriesDownloadedAt: Date?
 
     public init(version: String, pfEnabled: Bool, anchorLoaded: Bool, appliedAt: Date?, blocklist: Blocklist?,
                 blockTableCount: Int, geoTableCount: Int, hostsDomainCount: Int, warnings: [String],
                 listDomainCount: Int? = nil, hostsLists: [HostsListState]? = nil,
-                allowlistRemovedCount: Int? = nil, allowlistEffects: [AllowlistEffect]? = nil) {
+                allowlistRemovedCount: Int? = nil, allowlistEffects: [AllowlistEffect]? = nil,
+                countriesDownloadedAt: Date? = nil) {
         self.version = version
         self.pfEnabled = pfEnabled
         self.anchorLoaded = anchorLoaded
@@ -275,6 +281,7 @@ public struct HelperStatus: Codable, Sendable, Equatable {
         self.hostsLists = hostsLists
         self.allowlistRemovedCount = allowlistRemovedCount
         self.allowlistEffects = allowlistEffects
+        self.countriesDownloadedAt = countriesDownloadedAt
     }
 }
 

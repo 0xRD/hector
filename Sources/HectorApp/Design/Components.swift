@@ -504,6 +504,55 @@ extension DetailRow where Value == DetailValueText {
     }
 }
 
+/// A warning triangle that says why in a bubble while the pointer is on it: sooner than a system
+/// tooltip, and readable when there are several reasons.
+struct WarningMark: View {
+    let reasons: [String]
+    /// Tells apart the marks on screen, for the hover.
+    let id: AnyHashable
+
+    init(_ reasons: [String], id: String) {
+        self.reasons = reasons
+        self.id = AnyHashable(id)
+    }
+
+    var body: some View {
+        Image(systemName: "exclamationmark.triangle.fill")
+            .foregroundStyle(Color.hectorWarning)
+            // A little larger than the triangle, without moving what is around it.
+            .padding(4)
+            .contentShape(Rectangle())
+            .onHover { inside in
+                // Not inside the callback: see `WindowState.hoverListRow`.
+                Task { @MainActor in
+                    let state = HoverState.shared
+                    if inside { state.hoveredID = id } else if state.hoveredID == id { state.hoveredID = nil }
+                }
+            }
+            .popover(isPresented: Binding(get: { HoverState.shared.isHovered(id) },
+                                          set: { if !$0, HoverState.shared.isHovered(id) { HoverState.shared.hoveredID = nil } }),
+                     arrowEdge: .trailing) {
+                VStack(alignment: .leading, spacing: Spacing.xs) {
+                    ForEach(reasons, id: \.self) { reason in
+                        Text(reason).font(.callout).fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                .frame(width: bubbleWidth, alignment: .leading)
+                .padding(Spacing.md)
+            }
+            .padding(-4)
+            .accessibilityLabel("Warning: \(reasons.joined(separator: "; "))")
+    }
+
+    /// As wide as the longest reason, up to 320 points. An exact width, not a maximum: a popover
+    /// sizes itself as if the text were very narrow otherwise, and grows as tall as the screen.
+    private var bubbleWidth: CGFloat {
+        let font = NSFont.preferredFont(forTextStyle: .callout)
+        let widest = reasons.map { ($0 as NSString).size(withAttributes: [.font: font]).width }.max() ?? 0
+        return min(widest.rounded(.up) + 2, 320)
+    }
+}
+
 /// The value last copied with a click, to confirm it for a moment. Shared, like `HoverState`,
 /// because `@State` is off limits in this package.
 @MainActor
